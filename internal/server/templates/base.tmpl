@@ -13,7 +13,7 @@
 </head>
 <body>
   {{if .HideChrome}}
-  <div class="theme-corner">{{template "themeswitch" .}}</div>
+  {{if not .NoThemeSwitch}}<div class="theme-corner">{{template "themeswitch" .}}</div>{{end}}
   <main class="container">
     {{template "content" .}}
   </main>

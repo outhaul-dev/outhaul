@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"net/http"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -27,11 +26,13 @@ func TestPreviewShowsUnsavedValues(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	// The theme switch posts to /theme; the preview cards themselves are inert.
-	for _, m := range regexp.MustCompile(`<form[^>]*>`).FindAllString(got, -1) {
-		if strings.Contains(m, "action=") && !strings.Contains(m, `action="/theme"`) {
-			t.Errorf("live form in preview: %s", m)
-		}
+	// The preview has no forms at all, and no theme switch (its redirect
+	// target is POST-only).
+	if strings.Contains(got, "<form") || strings.Contains(got, `action="/theme"`) {
+		t.Errorf("preview has a form")
+	}
+	if n := strings.Count(got, "<button"); n != strings.Count(got, "<button type=\"button\" class=\"btn btn-primary\" disabled") || n != 2 {
+		t.Errorf("want 2 disabled buttons, page has %d buttons", n)
 	}
 	b, err := e.store.GetBranding(context.Background())
 	if err != nil {
@@ -73,5 +74,26 @@ func TestPreviewNeedsSystemAdmin(t *testing.T) {
 	resp := e.postMultipart(t, tok, "/settings/branding/preview", map[string]string{"name": "x"}, nil)
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("status %d", resp.StatusCode)
+	}
+}
+
+func TestPreviewShowsSVGLogoInline(t *testing.T) {
+	e, tok := brandingAdmin(t)
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>`)
+	resp := e.postMultipart(t, tok, "/settings/branding/preview", nil, map[string][]byte{"logo": svg})
+	got := body(t, resp)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(got, "data:image/svg&#43;xml;base64,") {
+		t.Fatalf("status %d: %s", resp.StatusCode, got)
+	}
+}
+
+func TestLoginKeepsThemeSwitch(t *testing.T) {
+	e := newTestEnv(t)
+	resp, err := http.Get(e.http.URL + "/login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := body(t, resp); !strings.Contains(got, `action="/theme"`) {
+		t.Fatal("login lost its theme switch")
 	}
 }

@@ -249,7 +249,7 @@ func (s *Server) handlePreviewBranding(w http.ResponseWriter, r *http.Request) {
 	next, err := s.brandingFromForm(r, cur)
 	if err != nil {
 		s.render(w, r, http.StatusBadRequest, "branding_preview", map[string]any{
-			"Title": "Preview", "HideChrome": true, "Error": err.Error(),
+			"Title": "Preview", "HideChrome": true, "NoThemeSwitch": true, "Error": err.Error(),
 		})
 		return
 	}
@@ -267,7 +267,7 @@ func (s *Server) handlePreviewBranding(w http.ResponseWriter, r *http.Request) {
 		return template.URL("data:" + l.ContentType + ";base64," + base64.StdEncoding.EncodeToString(l.Data))
 	}
 	s.render(w, r, http.StatusOK, "branding_preview", map[string]any{
-		"Title": "Preview", "HideChrome": true,
+		"Title": "Preview", "HideChrome": true, "NoThemeSwitch": true,
 		"Brand": newBrandView(next, logoURL),
 	})
 }
