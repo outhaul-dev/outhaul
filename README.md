@@ -59,6 +59,7 @@ one-time setup URL. Developers with a local checkout can run
 - **Push to deploy over HTTPS** — with `OUTHAUL_GIT_HTTP=on`, `git push`, fetch and clone also work over HTTPS, signed in with a push token that expires, for a host that accepts nothing but HTTPS. Checked so far with throwaway servers, not yet through a real CDN; see [docs/GIT-HTTP.md](docs/GIT-HTTP.md).
 - **Single sign-on** — let people sign in through an OpenID Connect provider next to passwords. It has been tested so far only against a test provider, not a real one; see [docs/SSO.md](docs/SSO.md).
 - **Protected routes** — any domain of an app can require sign-in to Outhaul, with a password or SSO, and the app receives the person's name in the `X-Outhaul-User` header, so an internal tool needs no login of its own. Checked so far against a real Traefik with a stand-in for Outhaul, not yet end to end; see [docs/PROTECTED-ROUTES.md](docs/PROTECTED-ROUTES.md).
+- **Light and dark themes, branded sign-in** — each person picks System, Light or Dark per browser, and a system admin can put the company's name, logo and colour on the sign-in pages, with a preview; see [docs/BRANDING.md](docs/BRANDING.md).
 
 ### Batteries included
 - **Managed databases** — one click provisions PostgreSQL, MySQL, or Redis with generated credentials and persistent storage, reachable over the internal network (and optionally on a published host port).
