@@ -24,6 +24,7 @@ func (s *Server) routes() []route {
 
 		// Unauthenticated by design: the root certificate is public material and
 		// devices need it before they can trust anything (including the login page).
+		{"POST /theme", levelPublic, nil, s.handleSetTheme},
 		{"GET /ca.pem", levelPublic, nil, s.handleCARoot},
 
 		{"GET /static/", levelPublic, nil, static.ServeHTTP},

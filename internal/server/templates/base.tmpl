@@ -1,6 +1,6 @@
 {{define "brandmark"}}<svg class="brand-mark" viewBox="0 0 100 100" fill="none" stroke-width="9" stroke-linecap="round"><circle cx="30" cy="50" r="19" stroke="var(--text-primary)"/><line x1="86" y1="30" x2="86" y2="70" stroke="var(--text-primary)" stroke-linecap="square"/><line x1="49" y1="50" x2="82" y2="50" stroke="var(--accent)"/></svg>{{end}}
 {{define "base"}}<!doctype html>
-<html lang="en">
+<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

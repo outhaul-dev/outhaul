@@ -219,6 +219,7 @@ func TestPublicRoutesAreExactlyThese(t *testing.T) {
 		"POST /login",
 		"POST /logout",
 		"POST /setup",
+		"POST /theme",
 		"POST /webhooks/app/{token}",
 		"POST /webhooks/github",
 	}

@@ -383,6 +383,8 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	data["ProtectNewDomains"] = s.protectNew
 	data["DomainSuffix"] = s.naming.Suffix
 	data["HasRole"] = me.Role.AtLeast(core.RoleProjectViewer)
+	data["Theme"] = themeFrom(r)
+	data["Back"] = r.URL.RequestURI()
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "base", data); err != nil {
 		// Nothing has been written to w yet, so a real 500 still reaches the
