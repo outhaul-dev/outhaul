@@ -278,6 +278,32 @@
   {{end}}
 </section>
 
+<section class="panel" id="branding">
+  <h2 class="panel-title">Sign-in page</h2>
+  <p class="muted env-note">Show your own name, logo, colour and a short message on the sign-in pages. The setup page and the signed-in screens stay as they are.</p>
+  {{if .BrandingError}}<div class="alert alert-error">{{.BrandingError}}</div>{{end}}
+  {{with .Branding}}
+  <form method="post" action="/settings/branding" enctype="multipart/form-data" class="grid-form">
+    <label class="field"><span>Display name</span><input type="text" name="name" value="{{.Name}}" maxlength="60" placeholder="Outhaul"></label>
+    <label class="field"><span>Message</span><textarea name="message" rows="3" maxlength="500" placeholder="Shown under the sign-in button">{{.Message}}</textarea></label>
+    <label class="field"><span>Accent colour</span><input type="text" name="accent" value="{{.Accent}}" placeholder="#3b82f6" pattern="#[0-9A-Fa-f]{6}" autocomplete="off"></label>
+    <p class="muted env-note">A hex colour like <span class="mono">#3b82f6</span>. Leave it empty for Outhaul's own. It must stay readable in both light and dark themes.</p>
+    <label class="field"><span>Logo</span><input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+    {{if .LogoURL}}<p><img src="{{.LogoURL}}" alt="Current logo" style="max-height:48px;max-width:200px"> <label><input type="checkbox" name="remove_logo" value="on"> Remove</label></p>{{end}}
+    <label class="field"><span>Logo for dark theme (optional)</span><input type="file" name="logo_dark" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+    {{if .LogoDarkURL}}<p><img src="{{.LogoDarkURL}}" alt="Current dark-theme logo" style="max-height:48px;max-width:200px;background:#101315"> <label><input type="checkbox" name="remove_logo_dark" value="on"> Remove</label></p>{{end}}
+    <p class="muted env-note">PNG, JPEG, WebP or SVG, up to 256 KiB. Leave a file empty to keep the current logo.</p>
+    <div class="row">
+      <button type="submit" class="btn btn-primary">Save</button>
+      <button type="submit" class="btn" formaction="/settings/branding/preview" formtarget="_blank">Preview</button>
+    </div>
+  </form>
+  <form method="post" action="/settings/branding/reset" class="grid-form" onsubmit="return confirm('Reset the sign-in page to Outhaul\'s own name, logo and colour?');">
+    <button type="submit" class="btn btn-danger">Reset to Outhaul</button>
+  </form>
+  {{end}}
+</section>
+
 <section class="panel">
   <h2 class="panel-title">Cloudflare Tunnel</h2>
   {{if .TunnelAvailable}}

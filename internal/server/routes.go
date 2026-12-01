@@ -153,6 +153,8 @@ func (s *Server) routes() []route {
 		{"POST /settings/git-sources/{id}/delete", levelSystemAdmin, nil, s.handleDeleteGitSource},
 		{"POST /settings/sso", levelSystemAdmin, nil, s.handleSaveSSO},
 		{"POST /settings/sso/delete", levelSystemAdmin, nil, s.handleDeleteSSO},
+		{"POST /settings/branding", levelSystemAdmin, nil, s.handleSaveBranding},
+		{"POST /settings/branding/reset", levelSystemAdmin, nil, s.handleResetBranding},
 		{"POST /settings/update", levelSystemAdmin, nil, s.handleRequestUpdate},
 		{"POST /settings/update/check", levelSystemAdmin, nil, s.handleCheckForUpdate},
 		{"GET /settings/update/progress", levelSystemAdmin, nil, s.handleUpdateProgress},
