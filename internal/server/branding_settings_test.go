@@ -208,3 +208,40 @@ func TestSettingsShowsBrandingPanel(t *testing.T) {
 		}
 	}
 }
+
+// Sign-in pages read the branding from memory: a change made behind the
+// server's back is not seen, while a save or reset through Settings is seen at
+// once.
+func TestBrandingIsCachedUntilSavedOrReset(t *testing.T) {
+	e, tok := brandingAdmin(t)
+	e.postMultipart(t, tok, "/settings/branding", map[string]string{"name": "Acme"}, map[string][]byte{"logo": paddedPNG(t, 0)}).Body.Close()
+	if page := body(t, e.getAs(t, "", "/login")); !strings.Contains(page, "Acme") {
+		t.Fatalf("after save, login lacks the name:\n%s", page)
+	}
+
+	// Behind the server's back: the cached copy stays in use.
+	if err := e.store.SaveBranding(context.Background(), core.Branding{Name: "Sneaky"}); err != nil {
+		t.Fatal(err)
+	}
+	if page := body(t, e.getAs(t, "", "/login")); !strings.Contains(page, "Acme") || strings.Contains(page, "Sneaky") {
+		t.Fatalf("login did not use the cached branding:\n%s", page)
+	}
+	if resp := e.getAs(t, "", "/branding/logo"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("cached logo = %d, want 200", resp.StatusCode)
+	}
+
+	// A reset through Settings is seen at once.
+	e.postAs(t, tok, "/settings/branding/reset", nil).Body.Close()
+	if page := body(t, e.getAs(t, "", "/login")); strings.Contains(page, "Acme") || strings.Contains(page, "Sneaky") {
+		t.Fatalf("after reset, login still branded:\n%s", page)
+	}
+	if resp := e.getAs(t, "", "/branding/logo"); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("logo after reset = %d, want 404", resp.StatusCode)
+	}
+
+	// So is a save.
+	e.postMultipart(t, tok, "/settings/branding", map[string]string{"name": "Globex"}, nil).Body.Close()
+	if page := body(t, e.getAs(t, "", "/login")); !strings.Contains(page, "Globex") {
+		t.Fatalf("after second save, login lacks the name:\n%s", page)
+	}
+}

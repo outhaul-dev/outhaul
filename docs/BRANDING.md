@@ -98,6 +98,11 @@ Branding is kept in Outhaul's settings, under keys that start with `branding_`,
 and nothing in it is sealed. It travels with a state backup, and `restore-state`
 brings it back. See [STATE-BACKUP.md](STATE-BACKUP.md).
 
+Outhaul reads the branding once and keeps it in memory, so a sign-in page
+doesn't go to the database each time. Saving or resetting on Settings takes
+effect at once. A change made to the database by hand is seen only after
+Outhaul restarts.
+
 ## The theme switch
 
 Every person can choose System, Light or Dark. The switch is in the footer of the

@@ -27,11 +27,14 @@ func acmeBranding() core.Branding {
 	}
 }
 
+// saveBranding stores b and drops the server's cached copy, as a save through
+// Settings does.
 func saveBranding(t *testing.T, e *testEnv, b core.Branding) {
 	t.Helper()
 	if err := e.store.SaveBranding(context.Background(), b); err != nil {
 		t.Fatalf("SaveBranding: %v", err)
 	}
+	e.srv.forgetBranding()
 }
 
 func TestBrandingLogoRoute(t *testing.T) {

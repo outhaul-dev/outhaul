@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"sync"
 
 	"github.com/outhaul-dev/outhaul/internal/branding"
 	"github.com/outhaul-dev/outhaul/internal/core"
@@ -84,10 +85,47 @@ func storedLogoURL(l *core.BrandLogo, route string) template.URL {
 	return template.URL("/branding/" + route + "?v=" + l.Hash)
 }
 
+// brandingCache holds the stored branding so that sign-in pages and the logo
+// route, which anyone can request, don't read the settings and decode the logos
+// each time. Only Settings changes branding while the server runs, and it
+// drops the cache after each change; a state restore restarts the process.
+type brandingCache struct {
+	mu     sync.Mutex
+	b      core.Branding
+	loaded bool
+}
+
+// branding returns the stored branding, from memory after the first read. The
+// lock is held across the read, so a load can't put back a value that a save
+// committed after it began. Callers must not modify the logos it returns.
+func (s *Server) branding(ctx context.Context) (core.Branding, error) {
+	c := &s.brandingCache
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.loaded {
+		return c.b, nil
+	}
+	b, err := s.store.GetBranding(ctx)
+	if err != nil {
+		return core.Branding{}, err
+	}
+	c.b, c.loaded = b, true
+	return b, nil
+}
+
+// forgetBranding drops the cached branding; the next read goes to the store.
+// It runs after every save or reset, whether or not the write succeeded.
+func (s *Server) forgetBranding() {
+	c := &s.brandingCache
+	c.mu.Lock()
+	c.b, c.loaded = core.Branding{}, false
+	c.mu.Unlock()
+}
+
 // brandFor reads the branding for one render. A store error is logged and the
 // default shown: a sign-in page must still work.
 func (s *Server) brandFor(ctx context.Context) brandView {
-	b, err := s.store.GetBranding(ctx)
+	b, err := s.branding(ctx)
 	if err != nil {
 		log.Printf("branding: reading settings: %v", err)
 		return brandView{}
@@ -99,7 +137,7 @@ func (s *Server) brandFor(ctx context.Context) brandView {
 // /branding/logo-dark. The headers make opening the URL directly safe even
 // for an SVG.
 func (s *Server) handleBrandingLogo(w http.ResponseWriter, r *http.Request) {
-	b, err := s.store.GetBranding(r.Context())
+	b, err := s.branding(r.Context())
 	if err != nil {
 		log.Printf("branding: reading logo: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -131,7 +169,7 @@ func (s *Server) handleBrandingLogo(w http.ResponseWriter, r *http.Request) {
 // typed ones again after a refusal.
 func (s *Server) brandingPanel(ctx context.Context, typed map[string]string) map[string]any {
 	p := map[string]any{}
-	b, err := s.store.GetBranding(ctx)
+	b, err := s.branding(ctx)
 	if err != nil {
 		log.Printf("branding: reading settings: %v", err)
 	}
@@ -233,7 +271,7 @@ func typedBranding(r *http.Request) map[string]string {
 
 func (s *Server) handleSaveBranding(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	cur, err := s.store.GetBranding(ctx)
+	cur, err := s.branding(ctx)
 	if err != nil {
 		log.Printf("branding: reading settings to save them: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -247,7 +285,9 @@ func (s *Server) handleSaveBranding(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if err := s.store.SaveBranding(ctx, next); err != nil {
+	err = s.store.SaveBranding(ctx, next)
+	s.forgetBranding()
+	if err != nil {
 		log.Printf("branding: saving settings: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -256,7 +296,9 @@ func (s *Server) handleSaveBranding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleResetBranding(w http.ResponseWriter, r *http.Request) {
-	if err := s.store.ClearBranding(r.Context()); err != nil {
+	err := s.store.ClearBranding(r.Context())
+	s.forgetBranding()
+	if err != nil {
 		log.Printf("branding: clearing settings: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -271,7 +313,7 @@ func (s *Server) handleResetBranding(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePreviewBranding(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	w.Header().Set("Cache-Control", "no-store")
-	cur, err := s.store.GetBranding(ctx)
+	cur, err := s.branding(ctx)
 	if err != nil {
 		log.Printf("branding: reading settings to preview them: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)

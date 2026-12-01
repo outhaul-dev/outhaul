@@ -358,7 +358,9 @@ fixed in five batches. All five are on `main`.
   hides the switch.
 
 - **Sign-in branding.** Settings keys `branding_*`, nothing sealed, no
-  migration, so it travels with a state backup. It shows only on `login`,
+  migration, so it travels with a state backup. The server reads it through
+  `Server.branding`, an in-memory copy that every save and reset drops
+  (`forgetBranding`); anything new that writes branding must drop it too. It shows only on `login`,
   `gate_signout` and `gate_refused`, never on setup, noaccess or the signed-in
   UI. The stored accent is derived on save (`branding.DeriveAccent`: base,
   hover, active, text, on-accent) and checked in both themes against `--bg-1`

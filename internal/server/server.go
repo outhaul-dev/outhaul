@@ -140,6 +140,8 @@ type Server struct {
 	ghReposMu sync.Mutex
 	ghRepos   map[int64]*repoCache // per git source; see gitSourceData
 
+	brandingCache brandingCache // the sign-in branding, read once; see Server.branding
+
 	backfillMu        sync.Mutex
 	backfillAttempted map[int64]bool // git source ids already probed for a missing account name, this process lifetime
 
