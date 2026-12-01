@@ -388,7 +388,15 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	data["DomainSuffix"] = s.naming.Suffix
 	data["HasRole"] = me.Role.AtLeast(core.RoleProjectViewer)
 	data["Theme"] = themeFrom(r)
-	data["Back"] = r.URL.RequestURI()
+	// Where the theme switch returns to. A page a POST rendered has no address
+	// a GET can reach, so it falls back to the Referer, then the front page.
+	if _, ok := data["Back"]; !ok {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			data["Back"] = r.URL.RequestURI()
+		} else {
+			data["Back"] = s.refererBack(r)
+		}
+	}
 	// The sign-in pages show the company's branding unless the caller (a
 	// preview) supplied its own.
 	if brandedPages[page] {

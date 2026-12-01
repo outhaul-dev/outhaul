@@ -1,6 +1,7 @@
 package server
 
 import (
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -117,5 +118,38 @@ func TestThemeSwitchKeepsGateQuery(t *testing.T) {
 	resp := e.themeReq(t, http.MethodPost, "/theme", url.Values{"theme": {"light"}, "back": {p}}, "", nil)
 	if got := resp.Header.Get("Location"); got != p {
 		t.Errorf("Location = %q, want %q", got, p)
+	}
+}
+
+// A page rendered by a POST must not send the theme switch back to that POST's
+// own address: a GET there is a 405 (or a lost sign-in link).
+func TestThemeBackAfterFailedGateSignIn(t *testing.T) {
+	e := gateSignInEnv(t)
+	passwordAccount(t, e, "nora", core.RoleNone, "supersecret")
+	rd := "https://wiki.example.com/page?x=1"
+	resp := newBrowser(e).post(t, "/gate/sign-in", signInForm("nora", "wrong password", rd, testNonce))
+	page := body(t, resp)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	want := startPath(rd, testNonce)
+	back := html.UnescapeString(attrAfter(page, `name="back" value="`))
+	if back != want {
+		t.Fatalf("back = %q, want %q", back, want)
+	}
+	resp = e.themeReq(t, http.MethodPost, "/theme", url.Values{"theme": {"dark"}, "back": {back}}, "", nil)
+	if got := resp.Header.Get("Location"); got != want {
+		t.Errorf("Location = %q, want %q", got, want)
+	}
+}
+
+func TestThemeBackAfterPostedSettingsRefusal(t *testing.T) {
+	e, tok := brandingAdmin(t)
+	resp := e.postMultipart(t, tok, "/settings/branding", map[string]string{"accent": "#ffffff"}, nil)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	if back := attrAfter(body(t, resp), `name="back" value="`); back != "/" {
+		t.Errorf("back = %q, want / (not the POST's address)", back)
 	}
 }

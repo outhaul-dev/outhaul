@@ -76,6 +76,12 @@ func (s *Server) themeReturn(r *http.Request) string {
 	if b := safeBack(r.FormValue("back")); b != "" {
 		return b
 	}
+	return s.refererBack(r)
+}
+
+// refererBack is the Referer's path and query when it names this server, else
+// "/".
+func (s *Server) refererBack(r *http.Request) string {
 	ref, err := url.Parse(r.Referer())
 	if err != nil || ref.Host == "" || (ref.Scheme != "http" && ref.Scheme != "https") {
 		return "/"
