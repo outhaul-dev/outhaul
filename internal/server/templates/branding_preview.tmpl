@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="authcard">
+  <p class="authsub"><strong>Preview.</strong> Nothing is saved. Close this tab and choose Save in Settings to keep it.</p>
+</div>
+{{if .Error}}
+<div class="authcard"><div class="alert alert-error">{{.Error}}</div></div>
+{{else}}
+<div class="authcard"{{with .Brand.Style}} style="{{.}}"{{end}}>
+  {{template "authhead" .}}
+  <p class="authsub">Sign in to continue</p>
+  {{if .Brand.Message}}<p class="authmsg">{{.Brand.Message}}</p>{{end}}
+  <div class="stack">
+    <label class="field"><span>Username</span><input type="text" disabled></label>
+    <label class="field"><span>Password</span><input type="password" disabled></label>
+    <button type="button" class="btn btn-primary" disabled>Sign in</button>
+  </div>
+</div>
+<div class="authcard"{{with .Brand.Style}} style="{{.}}"{{end}}>
+  {{template "authhead" .}}
+  <p class="authsub">Sign in to continue to <strong>app.example.com</strong></p>
+  {{if .Brand.Message}}<p class="authmsg">{{.Brand.Message}}</p>{{end}}
+  <div class="stack">
+    <label class="field"><span>Username</span><input type="text" disabled></label>
+    <label class="field"><span>Password</span><input type="password" disabled></label>
+    <button type="button" class="btn btn-primary" disabled>Sign in</button>
+  </div>
+</div>
+{{end}}
+{{end}}

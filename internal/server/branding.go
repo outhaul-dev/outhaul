@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"html/template"
 	"io"
@@ -230,4 +231,43 @@ func (s *Server) handleResetBranding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/settings#branding", http.StatusSeeOther)
+}
+
+// handlePreviewBranding renders the sign-in pages from the form's values
+// merged over what is saved, and stores nothing. A logo that is not saved yet
+// has no URL, so it is shown inline; its bytes already went through
+// branding.CheckLogo in brandingFromForm.
+func (s *Server) handlePreviewBranding(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	w.Header().Set("Cache-Control", "no-store")
+	cur, err := s.store.GetBranding(ctx)
+	if err != nil {
+		log.Printf("branding: reading settings to preview them: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	next, err := s.brandingFromForm(r, cur)
+	if err != nil {
+		s.render(w, r, http.StatusBadRequest, "branding_preview", map[string]any{
+			"Title": "Preview", "HideChrome": true, "Error": err.Error(),
+		})
+		return
+	}
+	saved := func(l *core.BrandLogo, stored *core.BrandLogo) bool {
+		return stored != nil && stored.Hash == l.Hash
+	}
+	logoURL := func(l *core.BrandLogo, route string) template.URL {
+		stored := cur.Logo
+		if route == "logo-dark" {
+			stored = cur.LogoDark
+		}
+		if saved(l, stored) {
+			return storedLogoURL(l, route)
+		}
+		return template.URL("data:" + l.ContentType + ";base64," + base64.StdEncoding.EncodeToString(l.Data))
+	}
+	s.render(w, r, http.StatusOK, "branding_preview", map[string]any{
+		"Title": "Preview", "HideChrome": true,
+		"Brand": newBrandView(next, logoURL),
+	})
 }
