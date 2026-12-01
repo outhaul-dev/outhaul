@@ -62,6 +62,10 @@ func TestLightThemeDefinesEveryToken(t *testing.T) {
 	if !strings.Contains(auto, `:root:not([data-theme="dark"])`) {
 		t.Error("the media block must yield to an explicit dark choice")
 	}
+	inner := cssBlock(t, auto, `:root:not([data-theme="dark"]) {`)
+	if strings.Join(strings.Fields(explicit), " ") != strings.Join(strings.Fields(inner), " ") {
+		t.Error("the two light blocks have drifted apart; keep their bodies identical")
+	}
 	outside := strings.Replace(css, dark, "", 1)
 	if strings.Contains(outside, "rgba(224,138,60") {
 		t.Error("the accent colour as a literal rgba is left outside :root; use --accent-dim")

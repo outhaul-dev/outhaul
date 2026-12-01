@@ -1007,7 +1007,7 @@ func TestGateStartShowsOnlyKnownErrors(t *testing.T) {
 	e := gateSignInEnv(t)
 	resp := newBrowser(e).get(t, startPath("https://wiki.example.com/", testNonce)+"&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E")
 	page := body(t, resp)
-	if resp.StatusCode != http.StatusOK || strings.Contains(page, "alert-error") || strings.Contains(page, "<script>alert(1)") {
+	if resp.StatusCode != http.StatusOK || strings.Contains(page, "alert-error") || strings.Contains(page, "<script>alert(1)") || strings.Contains(page, "&lt;script") {
 		t.Errorf("an unknown error = %d: %s", resp.StatusCode, page)
 	}
 }
