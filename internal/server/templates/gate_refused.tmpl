@@ -1,7 +1,7 @@
 {{define "content"}}
-<div class="authcard">
-  <div class="authmark">{{template "brandmark" .}}</div>
-  <h1 class="authtitle">out<span class="haul">haul</span></h1>
+<div class="authcard"{{with .Brand.Style}} style="{{.}}"{{end}}>
+  {{template "authhead" .}}
+  {{if .Brand.Message}}<p class="authmsg">{{.Brand.Message}}</p>{{end}}
   <p class="authsub">Outhaul can't sign you in to that exact address. Open the app's main page and try again.</p>
   {{if .Link}}<p class="authsub"><a href="{{.Link}}">{{.Link}}</a></p>{{end}}
 </div>

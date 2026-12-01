@@ -383,6 +383,8 @@ func (s *Server) redirectWithCode(w http.ResponseWriter, r *http.Request, rawGat
 // button.
 func (s *Server) gateLoginPage(w http.ResponseWriter, r *http.Request, status int, host, rd, n, errMsg string) {
 	data := map[string]any{"Title": "Sign in", "HideChrome": true, "GateHost": host, "RD": rd, "N": n}
+	// The switch returns to the link's own page, not to this POST.
+	data["Back"] = "/gate/start?" + url.Values{"rd": {rd}, "n": {n}}.Encode()
 	if len(rd) <= maxSSOReturn && s.ssoConnected(r.Context()) {
 		data["SSO"] = true
 		data["SSOStart"] = "/auth/sso/start?" + url.Values{"rd": {rd}, "n": {n}}.Encode()

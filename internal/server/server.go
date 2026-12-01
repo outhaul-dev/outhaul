@@ -298,13 +298,13 @@ func (s *Server) syncCerts(ctx context.Context) {
 // parseTemplates builds one template set per page, each combining base.tmpl with
 // the page template (so every page can define its own "content" block).
 func (s *Server) parseTemplates() error {
-	pages := []string{"login", "setup", "noaccess", "gate_signout", "gate_refused", "overview", "projects", "project", "apps", "app", "database", "databases", "deployment", "containers", "github_connect", "settings", "restore", "placeholder", "templates", "domains", "volumes", "metrics", "users", "account_setup", "account"}
+	pages := []string{"login", "setup", "noaccess", "gate_signout", "gate_refused", "overview", "projects", "project", "apps", "app", "database", "databases", "deployment", "containers", "github_connect", "settings", "restore", "placeholder", "templates", "domains", "volumes", "metrics", "users", "account_setup", "account", "branding_preview"}
 	s.pages = make(map[string]*template.Template, len(pages))
 	for _, p := range pages {
 		t := template.New("base").Funcs(templateFuncs())
 		// appform.tmpl is a shared partial (the create-app form, used by the
 		// Apps and project-detail pages); parsing it into every set is harmless.
-		t, err := t.ParseFS(templatesFS, "templates/base.tmpl", "templates/appform.tmpl", "templates/hint.tmpl", "templates/copybtn.tmpl", "templates/accesscell.tmpl", "templates/domainform.tmpl", "templates/volumeform.tmpl", "templates/backups.tmpl", "templates/"+p+".tmpl")
+		t, err := t.ParseFS(templatesFS, "templates/base.tmpl", "templates/appform.tmpl", "templates/hint.tmpl", "templates/copybtn.tmpl", "templates/accesscell.tmpl", "templates/domainform.tmpl", "templates/volumeform.tmpl", "templates/backups.tmpl", "templates/authhead.tmpl", "templates/"+p+".tmpl")
 		if err != nil {
 			return err
 		}
@@ -356,6 +356,10 @@ func (s *Server) limitBodies(next http.Handler) http.Handler {
 	})
 }
 
+// brandedPages are the pages that take Brand: the sign-in, sign-out and
+// refused pages, never setup, noaccess or the signed-in UI.
+var brandedPages = map[string]bool{"login": true, "gate_signout": true, "gate_refused": true}
+
 // render executes the named page template with the base layout. It renders into
 // a buffer first so a template error mid-execution becomes a clean 500 instead
 // of a corrupt, half-written 200 (whose second WriteHeader the net/http server
@@ -383,6 +387,23 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	data["ProtectNewDomains"] = s.protectNew
 	data["DomainSuffix"] = s.naming.Suffix
 	data["HasRole"] = me.Role.AtLeast(core.RoleProjectViewer)
+	data["Theme"] = themeFrom(r)
+	// Where the theme switch returns to. A page a POST rendered has no address
+	// a GET can reach, so it falls back to the Referer, then the front page.
+	if _, ok := data["Back"]; !ok {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			data["Back"] = r.URL.RequestURI()
+		} else {
+			data["Back"] = s.refererBack(r)
+		}
+	}
+	// The sign-in pages show the company's branding unless the caller (a
+	// preview) supplied its own.
+	if brandedPages[page] {
+		if _, ok := data["Brand"]; !ok {
+			data["Brand"] = s.brandFor(r.Context())
+		}
+	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "base", data); err != nil {
 		// Nothing has been written to w yet, so a real 500 still reaches the

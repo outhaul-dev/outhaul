@@ -181,7 +181,9 @@ func TestViewerGetsNoChangeControls(t *testing.T) {
 			if !strings.Contains(chunk[:strings.Index(chunk, ">")], `method="post"`) {
 				continue
 			}
-			if !strings.Contains(chunk[:strings.Index(chunk, ">")], `action="/logout"`) {
+			// Sign out and the theme switch change nothing on the server's data.
+			head := chunk[:strings.Index(chunk, ">")]
+			if !strings.Contains(head, `action="/logout"`) && !strings.Contains(head, `action="/theme"`) {
 				t.Errorf("viewer GET %s has a POST form: <form%.80s", p, chunk)
 			}
 		}

@@ -1,10 +1,11 @@
 {{define "brandmark"}}<svg class="brand-mark" viewBox="0 0 100 100" fill="none" stroke-width="9" stroke-linecap="round"><circle cx="30" cy="50" r="19" stroke="var(--text-primary)"/><line x1="86" y1="30" x2="86" y2="70" stroke="var(--text-primary)" stroke-linecap="square"/><line x1="49" y1="50" x2="82" y2="50" stroke="var(--accent)"/></svg>{{end}}
+{{define "themeswitch"}}<form method="post" action="/theme" class="themeswitch" aria-label="Colour theme"><input type="hidden" name="back" value="{{.Back}}"><span class="themeswitch-label">Theme</span><button type="submit" name="theme" value="system" aria-pressed="{{if .Theme}}false{{else}}true{{end}}">System</button><button type="submit" name="theme" value="light" aria-pressed="{{if eq .Theme "light"}}true{{else}}false{{end}}">Light</button><button type="submit" name="theme" value="dark" aria-pressed="{{if eq .Theme "dark"}}true{{else}}false{{end}}">Dark</button></form>{{end}}
 {{define "base"}}<!doctype html>
-<html lang="en">
+<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Title}}{{.Title}} · {{end}}Outhaul</title>
+  <title>{{if .Title}}{{.Title}} · {{end}}{{if and .Brand .Brand.Name}}{{.Brand.Name}}{{else}}Outhaul{{end}}</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/logstream.js"></script>
@@ -12,6 +13,7 @@
 </head>
 <body>
   {{if .HideChrome}}
+  {{if not .NoThemeSwitch}}<div class="theme-corner">{{template "themeswitch" .}}</div>{{end}}
   <main class="container">
     {{template "content" .}}
   </main>
@@ -44,6 +46,7 @@
         </div>{{end}}
       </nav>
       <div class="sidebar-foot">
+        {{template "themeswitch" .}}
         {{if .IsSystemAdmin}}<a class="nav-item {{if eq .Active "settings"}}active{{end}}" href="/settings"><svg class="nav-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="nav-label">Settings</span>{{if .UpdateAvailable}}<span class="nav-dot" role="img" aria-label="Update available" title="Update available"></span>{{end}}</a>{{end}}
         <a class="nav-item {{if eq .Active "account"}}active{{end}}" href="/account"><svg class="nav-ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="nav-label">Account</span></a>
         <form method="post" action="/logout" class="inline"><button type="submit" class="nav-item linkbtn"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="nav-label">Sign out</span></button></form>

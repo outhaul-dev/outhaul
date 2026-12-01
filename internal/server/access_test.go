@@ -202,6 +202,8 @@ func TestPublicRoutesAreExactlyThese(t *testing.T) {
 		"GET /account/setup",
 		"GET /auth/sso/callback",
 		"GET /auth/sso/start",
+		"GET /branding/logo",
+		"GET /branding/logo-dark",
 		"GET /ca.pem",
 		"GET /deployments",
 		"GET /gate/check",
@@ -219,6 +221,7 @@ func TestPublicRoutesAreExactlyThese(t *testing.T) {
 		"POST /login",
 		"POST /logout",
 		"POST /setup",
+		"POST /theme",
 		"POST /webhooks/app/{token}",
 		"POST /webhooks/github",
 	}

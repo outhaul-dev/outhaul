@@ -22,6 +22,11 @@ func (s *Server) routes() []route {
 	routes := []route{
 		{"GET /healthz", levelPublic, nil, s.handleHealthz},
 
+		// The theme switch and the sign-in logos work before anyone signs in.
+		{"POST /theme", levelPublic, nil, s.handleSetTheme},
+		{"GET /branding/logo", levelPublic, nil, s.handleBrandingLogo},
+		{"GET /branding/logo-dark", levelPublic, nil, s.handleBrandingLogo},
+
 		// Unauthenticated by design: the root certificate is public material and
 		// devices need it before they can trust anything (including the login page).
 		{"GET /ca.pem", levelPublic, nil, s.handleCARoot},
@@ -150,6 +155,9 @@ func (s *Server) routes() []route {
 		{"POST /settings/git-sources/{id}/delete", levelSystemAdmin, nil, s.handleDeleteGitSource},
 		{"POST /settings/sso", levelSystemAdmin, nil, s.handleSaveSSO},
 		{"POST /settings/sso/delete", levelSystemAdmin, nil, s.handleDeleteSSO},
+		{"POST /settings/branding", levelSystemAdmin, nil, s.handleSaveBranding},
+		{"POST /settings/branding/reset", levelSystemAdmin, nil, s.handleResetBranding},
+		{"POST /settings/branding/preview", levelSystemAdmin, nil, s.handlePreviewBranding},
 		{"POST /settings/update", levelSystemAdmin, nil, s.handleRequestUpdate},
 		{"POST /settings/update/check", levelSystemAdmin, nil, s.handleCheckForUpdate},
 		{"GET /settings/update/progress", levelSystemAdmin, nil, s.handleUpdateProgress},

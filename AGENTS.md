@@ -350,6 +350,28 @@ fixed in five batches. All five are on `main`.
   `githttp` reads it. A request on any host but the public URL's, or known to
   be plain HTTP, is never asked for a token. See `docs/GIT-HTTP.md`.
 
+- **Themes.** The theme is per browser: the `outhaul_theme` cookie (`light` or
+  `dark`, one year, `Path=/`, `SameSite=Lax`, not `HttpOnly`, `Secure` on
+  HTTPS) and no row in the database. Absent means System. A switch returns by
+  a same-origin `back` path (`safeBack`) or the Referer, and on `/gate/start`
+  that keeps `rd` and `n`, or the visitor gets "bad link". The branding preview
+  hides the switch.
+
+- **Sign-in branding.** Settings keys `branding_*`, nothing sealed, no
+  migration, so it travels with a state backup. It shows only on `login`,
+  `gate_signout` and `gate_refused`, never on setup, noaccess or the signed-in
+  UI. The stored accent is derived on save (`branding.DeriveAccent`: base,
+  hover, active, text, on-accent) and checked in both themes against `--bg-1`
+  (`#101315`, `#ffffff`); a page never carries the raw input. A logo's type is
+  sniffed from its bytes, and `branding.CheckLogo` refuses an SVG with script,
+  handlers, `foreignObject`, animation, a DOCTYPE, an external reference, or
+  style text with `url(`, `@import` or a backslash. `/branding/logo` and
+  `/branding/logo-dark` answer without sign-in, with `nosniff`, `default-src
+  'none'; style-src 'unsafe-inline'; sandbox` and an immutable cache only for a request whose `v` is the
+  current hash (the link carries the file's hash; others get `no-cache`). A save without a file keeps the logo; a message is
+  escaped with its line breaks kept. Preview stores nothing. See
+  `docs/BRANDING.md`.
+
 - **The fixed network.** `OUTHAUL_NETWORK_SUBNET` gives Docker the gateway
   (the subnet's first address) and the upper half as its dynamic range;
   `OUTHAUL_TRAEFIK_IP` must be in the lower half, after the gateway. Outhaul
