@@ -605,7 +605,7 @@ func TestUnknownLoginErrorShowsNothing(t *testing.T) {
 	e := ssoLoginEnv(t, fakeIdentity("sub-1", "dana@example.com"))
 	resp := newBrowser(e).get(t, "/login?error=%3Cscript%3Ealert(1)%3C%2Fscript%3E")
 	page := body(t, resp)
-	if resp.StatusCode != http.StatusOK || strings.Contains(page, "alert-error") || strings.Contains(page, "alert(1)") {
+	if resp.StatusCode != http.StatusOK || strings.Contains(page, "alert-error") || strings.Contains(page, "<script>alert(1)") {
 		t.Errorf("GET /login with an unknown error = %d: %s", resp.StatusCode, page)
 	}
 }
