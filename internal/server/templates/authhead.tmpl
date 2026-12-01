@@ -1,0 +1,9 @@
+{{define "authhead"}}
+<div class="authmark">
+  {{- if .Brand.LogoURL}}
+  <img class="brand-logo{{if .Brand.LogoDarkURL}} logo-light{{end}}" src="{{.Brand.LogoURL}}" alt="{{.Brand.LogoAlt}}">
+  {{- if .Brand.LogoDarkURL}}<img class="brand-logo logo-dark" src="{{.Brand.LogoDarkURL}}" alt="{{.Brand.LogoAlt}}">{{end}}
+  {{- else}}{{template "brandmark" .}}{{end}}
+</div>
+{{if .Brand.Name}}<h1 class="authtitle">{{.Brand.Name}}</h1>{{else}}<h1 class="authtitle">out<span class="haul">haul</span></h1>{{end}}
+{{end}}

@@ -304,7 +304,7 @@ func (s *Server) parseTemplates() error {
 		t := template.New("base").Funcs(templateFuncs())
 		// appform.tmpl is a shared partial (the create-app form, used by the
 		// Apps and project-detail pages); parsing it into every set is harmless.
-		t, err := t.ParseFS(templatesFS, "templates/base.tmpl", "templates/appform.tmpl", "templates/hint.tmpl", "templates/copybtn.tmpl", "templates/accesscell.tmpl", "templates/domainform.tmpl", "templates/volumeform.tmpl", "templates/backups.tmpl", "templates/"+p+".tmpl")
+		t, err := t.ParseFS(templatesFS, "templates/base.tmpl", "templates/appform.tmpl", "templates/hint.tmpl", "templates/copybtn.tmpl", "templates/accesscell.tmpl", "templates/domainform.tmpl", "templates/volumeform.tmpl", "templates/backups.tmpl", "templates/authhead.tmpl", "templates/"+p+".tmpl")
 		if err != nil {
 			return err
 		}
@@ -356,6 +356,10 @@ func (s *Server) limitBodies(next http.Handler) http.Handler {
 	})
 }
 
+// brandedPages are the pages that take Brand: the sign-in, sign-out and
+// refused pages, never setup, noaccess or the signed-in UI.
+var brandedPages = map[string]bool{"login": true, "gate_signout": true, "gate_refused": true}
+
 // render executes the named page template with the base layout. It renders into
 // a buffer first so a template error mid-execution becomes a clean 500 instead
 // of a corrupt, half-written 200 (whose second WriteHeader the net/http server
@@ -385,6 +389,13 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	data["HasRole"] = me.Role.AtLeast(core.RoleProjectViewer)
 	data["Theme"] = themeFrom(r)
 	data["Back"] = r.URL.RequestURI()
+	// The sign-in pages show the company's branding unless the caller (a
+	// preview) supplied its own.
+	if brandedPages[page] {
+		if _, ok := data["Brand"]; !ok {
+			data["Brand"] = s.brandFor(r.Context())
+		}
+	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "base", data); err != nil {
 		// Nothing has been written to w yet, so a real 500 still reaches the
