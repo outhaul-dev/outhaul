@@ -42,3 +42,22 @@ func TestDeriveAccent(t *testing.T) {
 		t.Fatalf("empty: %+v, %v", z, err)
 	}
 }
+
+// Hover and pressed shades move away from the button's text, so the text stays
+// readable on them.
+func TestDeriveAccentShadesKeepContrast(t *testing.T) {
+	for _, hex := range []string{"#1a73e8", "#2563eb", "#0b6bcb", "#d97706", "#2f9e44", "#0e9f9f", "#3b82f6"} {
+		a, err := DeriveAccent(hex)
+		if err != nil {
+			t.Fatalf("%s: %v", hex, err)
+		}
+		for name, shade := range map[string]string{"base": a.Base, "hover": a.Hover, "active": a.Active} {
+			if c := contrast(lum(shade), lum(a.OnAccent)); c < 4.5 {
+				t.Errorf("%s %s %s: %.2f:1 against %s", hex, name, shade, c, a.OnAccent)
+			}
+		}
+		if a.Hover == a.Base || a.Active == a.Hover {
+			t.Errorf("%s: shades not distinct: %+v", hex, a)
+		}
+	}
+}

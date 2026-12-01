@@ -47,7 +47,11 @@ func TestBrandingLogoRoute(t *testing.T) {
 	b.LogoDark = testLogo("dddd1234dddd1234")
 	saveBranding(t, e, b)
 	for _, p := range []string{"/branding/logo", "/branding/logo-dark"} {
-		resp := e.themeReq(t, http.MethodGet, p+"?v=x", nil, "", nil) // no session
+		hash := "abcd1234abcd1234"
+		if p == "/branding/logo-dark" {
+			hash = "dddd1234dddd1234"
+		}
+		resp := e.themeReq(t, http.MethodGet, p+"?v="+hash, nil, "", nil) // no session
 		got := body(t, resp)
 		if resp.StatusCode != http.StatusOK || !bytes.Equal([]byte(got), tinyPNG) {
 			t.Fatalf("%s: status %d, body %d bytes", p, resp.StatusCode, len(got))
@@ -169,5 +173,52 @@ func TestNewBrandViewDataURI(t *testing.T) {
 	})
 	if v.LogoURL != "data:image/png;base64,AAAA" || v.LogoAlt != "Logo" {
 		t.Errorf("view = %+v", v)
+	}
+}
+
+func plainLogoURL(l *core.BrandLogo, route string) template.URL { return storedLogoURL(l, route) }
+
+func TestNewBrandViewAccentStyle(t *testing.T) {
+	v := newBrandView(acmeBranding(), plainLogoURL)
+	if !strings.Contains(string(v.Style), "--accent-dim:rgba(26,115,232,0.35)") {
+		t.Errorf("no branded focus ring: %q", v.Style)
+	}
+}
+
+func TestNewBrandViewDropsUnsafeAccent(t *testing.T) {
+	for _, field := range []string{"Base", "Hover", "Active", "Text", "OnAccent"} {
+		b := acmeBranding()
+		bad := "red;background:url(//evil)"
+		switch field {
+		case "Base":
+			b.Accent.Base = bad
+		case "Hover":
+			b.Accent.Hover = bad
+		case "Active":
+			b.Accent.Active = bad
+		case "Text":
+			b.Accent.Text = bad
+		case "OnAccent":
+			b.Accent.OnAccent = "#FFFFFF"
+		}
+		if v := newBrandView(b, plainLogoURL); v.Style != "" {
+			t.Errorf("%s: style = %q, want none", field, v.Style)
+		}
+	}
+}
+
+func TestBrandingLogoCacheOnlyForCurrentHash(t *testing.T) {
+	e := newTestEnv(t)
+	saveBranding(t, e, acmeBranding())
+	for q, want := range map[string]string{
+		"?v=abcd1234abcd1234": "public, max-age=31536000, immutable",
+		"?v=old":              "no-cache",
+		"":                    "no-cache",
+	} {
+		resp := e.themeReq(t, http.MethodGet, "/branding/logo"+q, nil, "", nil)
+		resp.Body.Close()
+		if got := resp.Header.Get("Cache-Control"); got != want {
+			t.Errorf("%q: Cache-Control = %q, want %q", q, got, want)
+		}
 	}
 }

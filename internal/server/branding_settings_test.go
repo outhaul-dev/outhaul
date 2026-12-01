@@ -145,6 +145,21 @@ func TestSaveBrandingRefuses(t *testing.T) {
 	}
 }
 
+// A refused save leaves everything as it was: nothing is half-written.
+func TestSaveBrandingRefusalKeepsSavedState(t *testing.T) {
+	e, tok := brandingAdmin(t)
+	e.postMultipart(t, tok, "/settings/branding", map[string]string{"name": "Old"}, nil).Body.Close()
+	resp := e.postMultipart(t, tok, "/settings/branding", map[string]string{"name": "New", "accent": "#ffffff"}, nil)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+	b, err := e.store.GetBranding(context.Background())
+	if err != nil || b.Name != "Old" || b.Accent.Base != "" {
+		t.Fatalf("stored = %+v, err %v", b, err)
+	}
+}
+
 func TestResetBrandingRestoresDefault(t *testing.T) {
 	e, tok := brandingAdmin(t)
 	e.postMultipart(t, tok, "/settings/branding", map[string]string{"name": "Acme Portal"}, map[string][]byte{"logo": paddedPNG(t, 0)}).Body.Close()

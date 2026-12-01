@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"regexp"
 	"strings"
 
 	"github.com/outhaul-dev/outhaul/internal/core"
@@ -17,6 +18,10 @@ const (
 	keyBrandLogoDark = "branding_logo_dark"
 )
 
+// logoHashRE is what branding.CheckLogo produces; the hash goes into a page's
+// address, so a stored value is held to it.
+var logoHashRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
 func encodeLogo(l *core.BrandLogo) string {
 	return l.ContentType + "\n" + l.Hash + "\n" + base64.StdEncoding.EncodeToString(l.Data)
 }
@@ -25,7 +30,7 @@ func encodeLogo(l *core.BrandLogo) string {
 // sign-in page.
 func decodeLogo(v string) *core.BrandLogo {
 	parts := strings.SplitN(v, "\n", 3)
-	if len(parts) != 3 || parts[0] == "" {
+	if len(parts) != 3 || parts[0] == "" || !logoHashRE.MatchString(parts[1]) {
 		return nil
 	}
 	data, err := base64.StdEncoding.DecodeString(parts[2])

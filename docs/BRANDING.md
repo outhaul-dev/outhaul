@@ -14,7 +14,7 @@ is optional, and the page is Outhaul's own wherever one is left empty.
 |---|---|
 | Display name | 1 to 60 characters after trimming. Replaces "Outhaul" in the page's title and heading |
 | Message | Up to 500 characters of plain text, shown under the heading. Line breaks are kept |
-| Accent colour | `#rrggbb`. Colours the buttons and links. See [Contrast](#contrast) |
+| Accent colour | `#rrggbb`. Colours the buttons, the focus ring and the default mark; links keep the page's own link colour. See [Contrast](#contrast) |
 | Logo | PNG, JPEG, WebP or SVG, up to 256 KiB |
 | Dark-mode logo | The same, shown instead of the logo in the dark theme |
 
@@ -44,8 +44,10 @@ the light one) must reach 3 to 1. The refusal names the theme that fails:
 - "That colour is too hard to read in the dark theme. Choose a lighter one."
 - "That colour is too hard to read in the light theme. Choose a darker one."
 
-What is stored is derived on save: the accent, its hover and pressed shades, its
-text colour for links and the colour of text on a button. A page never carries
+What is stored is derived on save: the accent, its hover and pressed shades and
+the colour of text on a button. The hover and pressed shades move away from the
+button's text (darker under white text, lighter under black), so the text stays
+readable on them. The focus ring is the accent at 35%. A page never carries
 the raw input.
 
 ## Logos
@@ -53,6 +55,9 @@ the raw input.
 The type is decided from the file's bytes, never from its name or the type the
 browser sent, so an HTML file called `logo.png` is refused. A file over 256 KiB,
 or one that is none of the four types, is refused with a sentence that says so.
+A request whose whole body is over about 1 MiB is cut off before the form is
+read, so the answer is a plain "request body too large" (413), not the form
+sentence.
 
 An SVG is refused when it contains any of these:
 
@@ -67,10 +72,11 @@ An SVG is refused when it contains any of these:
 Saved logos are served at `/branding/logo` and `/branding/logo-dark`, without
 signing in, because the sign-in page needs them. Each answer carries
 `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none';
-style-src 'unsafe-inline'; sandbox` and `Cache-Control: public, max-age=31536000,
-immutable`, so opening the address directly cannot run anything, even if an SVG
-got through. The page's link carries a hash of the file, so a new logo is
-fetched at once. An address with no saved logo answers 404.
+style-src 'unsafe-inline'; sandbox`, so opening the address directly cannot run
+anything, even if an SVG got through. The page's link carries a hash of the file
+(`?v=<hash>`), so a new logo is fetched at once; a request whose `v` is the
+current hash gets `Cache-Control: public, max-age=31536000, immutable`, any
+other gets `no-cache`. An address with no saved logo answers 404.
 
 Saving the panel without choosing a file keeps the logo you have. Tick "Remove"
 beside a logo to delete it.

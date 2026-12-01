@@ -22,11 +22,13 @@ func (s *Server) routes() []route {
 	routes := []route{
 		{"GET /healthz", levelPublic, nil, s.handleHealthz},
 
-		// Unauthenticated by design: the root certificate is public material and
-		// devices need it before they can trust anything (including the login page).
+		// The theme switch and the sign-in logos work before anyone signs in.
 		{"POST /theme", levelPublic, nil, s.handleSetTheme},
 		{"GET /branding/logo", levelPublic, nil, s.handleBrandingLogo},
 		{"GET /branding/logo-dark", levelPublic, nil, s.handleBrandingLogo},
+
+		// Unauthenticated by design: the root certificate is public material and
+		// devices need it before they can trust anything (including the login page).
 		{"GET /ca.pem", levelPublic, nil, s.handleCARoot},
 
 		{"GET /static/", levelPublic, nil, static.ServeHTTP},

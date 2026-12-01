@@ -367,8 +367,8 @@ fixed in five batches. All five are on `main`.
   handlers, `foreignObject`, animation, a DOCTYPE, an external reference, or
   style text with `url(`, `@import` or a backslash. `/branding/logo` and
   `/branding/logo-dark` answer without sign-in, with `nosniff`, `default-src
-  'none'; style-src 'unsafe-inline'; sandbox` and an immutable cache (the link
-  carries the file's hash). A save without a file keeps the logo; a message is
+  'none'; style-src 'unsafe-inline'; sandbox` and an immutable cache only for a request whose `v` is the
+  current hash (the link carries the file's hash; others get `no-cache`). A save without a file keeps the logo; a message is
   escaped with its line breaks kept. Preview stores nothing. See
   `docs/BRANDING.md`.
 

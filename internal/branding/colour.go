@@ -82,20 +82,25 @@ func DeriveAccent(hex string) (core.BrandAccent, error) {
 	if contrast(l, 1) < 4.5 {
 		on = "#000000"
 	}
-	if contrast(l, lum(on)) < 4.5 {
-		// A mid-tone neither black nor white text can read.
-		return core.BrandAccent{}, &ContrastError{Theme: "light"}
-	}
+	// One of black and white always reaches 4.5:1: white does for a luminance
+	// up to 0.1833 and black from 0.175, so the two ranges overlap and no
+	// mid-tone is left that neither can read.
 	if contrast(l, lum(LightCard)) < 3 {
 		return core.BrandAccent{}, &ContrastError{Theme: "light"}
 	}
 	if contrast(l, lum(DarkCard)) < 3 {
 		return core.BrandAccent{}, &ContrastError{Theme: "dark"}
 	}
+	// Hover and pressed shades move away from the text, never toward it, so the
+	// text keeps its contrast on them.
+	away := uint8(0)
+	if on == "#000000" {
+		away = 255
+	}
 	return core.BrandAccent{
 		Base:     hex,
-		Hover:    mix(r, g, b, 255, 0.10),
-		Active:   mix(r, g, b, 0, 0.12),
+		Hover:    mix(r, g, b, away, 0.10),
+		Active:   mix(r, g, b, away, 0.20),
 		Text:     hex,
 		OnAccent: on,
 	}, nil

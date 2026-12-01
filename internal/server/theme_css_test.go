@@ -47,6 +47,9 @@ func TestLightThemeDefinesEveryToken(t *testing.T) {
 	explicit := cssBlock(t, css, `:root[data-theme="light"] {`)
 	auto := cssBlock(t, css, `@media (prefers-color-scheme: light) {`)
 	for name, block := range map[string]string{"data-theme=light": explicit, "prefers-color-scheme: light": auto} {
+		if strings.TrimSpace(block) == "" {
+			t.Fatalf("light block (%s) is empty", name)
+		}
 		for _, m := range names {
 			if !regexp.MustCompile(regexp.QuoteMeta(m[1]) + `\s*:`).MatchString(block) {
 				t.Errorf("light block (%s) does not define %s", name, m[1])
@@ -63,6 +66,9 @@ func TestLightThemeDefinesEveryToken(t *testing.T) {
 		t.Error("the media block must yield to an explicit dark choice")
 	}
 	inner := cssBlock(t, auto, `:root:not([data-theme="dark"]) {`)
+	if strings.TrimSpace(inner) == "" {
+		t.Fatal("the light block inside the media query is empty")
+	}
 	if strings.Join(strings.Fields(explicit), " ") != strings.Join(strings.Fields(inner), " ") {
 		t.Error("the two light blocks have drifted apart; keep their bodies identical")
 	}

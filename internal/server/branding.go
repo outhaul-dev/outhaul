@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 
 	"github.com/outhaul-dev/outhaul/internal/branding"
 	"github.com/outhaul-dev/outhaul/internal/core"
@@ -26,12 +28,8 @@ type brandView struct {
 // and its route ("logo" or "logo-dark") to the address the page links.
 func newBrandView(b core.Branding, logoURL func(*core.BrandLogo, string) template.URL) brandView {
 	v := brandView{Name: b.Name, Message: b.Message}
-	if b.Accent.Base != "" {
-		v.Style = template.CSS("--accent:" + b.Accent.Base +
-			";--accent-hover:" + b.Accent.Hover +
-			";--accent-active:" + b.Accent.Active +
-			";--accent-text:" + b.Accent.Text +
-			";--on-accent:" + b.Accent.OnAccent)
+	if style, ok := accentStyle(b.Accent); ok {
+		v.Style = style
 	}
 	if b.Logo != nil {
 		v.LogoURL = logoURL(b.Logo, "logo")
@@ -52,6 +50,33 @@ func newBrandView(b core.Branding, logoURL func(*core.BrandLogo, string) templat
 		}
 	}
 	return v
+}
+
+var hexColour = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// accentStyle builds the CSS custom properties for a stored accent. The values
+// come from the settings table, so each is checked again as a plain colour
+// before it goes into a style attribute; one that fails drops the accent.
+func accentStyle(a core.BrandAccent) (template.CSS, bool) {
+	if a.Base == "" {
+		return "", false
+	}
+	for _, c := range []string{a.Base, a.Hover, a.Active, a.Text, a.OnAccent} {
+		if !hexColour.MatchString(c) {
+			return "", false
+		}
+	}
+	// The focus ring is the accent at 35%.
+	var r, g, b uint8
+	if _, err := fmt.Sscanf(a.Base, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		return "", false
+	}
+	return template.CSS("--accent:" + a.Base +
+		";--accent-hover:" + a.Hover +
+		";--accent-active:" + a.Active +
+		";--accent-text:" + a.Text +
+		";--on-accent:" + a.OnAccent +
+		fmt.Sprintf(";--accent-dim:rgba(%d,%d,%d,0.35)", r, g, b)), true
 }
 
 // storedLogoURL is the address of a saved logo; the hash busts caches.
@@ -92,7 +117,13 @@ func (s *Server) handleBrandingLogo(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", logo.ContentType)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	// The address carries the file's hash; only a request for the current file
+	// may be cached for good.
+	if r.URL.Query().Get("v") == logo.Hash {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		h.Set("Cache-Control", "no-cache")
+	}
 	_, _ = w.Write(logo.Data)
 }
 

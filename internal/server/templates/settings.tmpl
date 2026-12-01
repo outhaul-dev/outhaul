@@ -285,7 +285,7 @@
   {{with .Branding}}
   <form method="post" action="/settings/branding" enctype="multipart/form-data" class="grid-form">
     <label class="field"><span>Display name</span><input type="text" name="name" value="{{.Name}}" maxlength="60" placeholder="Outhaul"></label>
-    <label class="field"><span>Message</span><textarea name="message" rows="3" maxlength="500" placeholder="Shown under the sign-in button">{{.Message}}</textarea></label>
+    <label class="field"><span>Message</span><textarea name="message" rows="3" maxlength="500" placeholder="Shown on the sign-in page, above the form">{{.Message}}</textarea></label>
     <label class="field"><span>Accent colour</span><input type="text" name="accent" value="{{.Accent}}" placeholder="#3b82f6" pattern="#[0-9A-Fa-f]{6}" autocomplete="off"></label>
     <p class="muted env-note">A hex colour like <span class="mono">#3b82f6</span>. Leave it empty for Outhaul's own. It must stay readable in both light and dark themes.</p>
     <label class="field"><span>Logo</span><input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
