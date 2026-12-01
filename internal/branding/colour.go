@@ -83,10 +83,7 @@ func DeriveAccent(hex string) (core.BrandAccent, error) {
 		on = "#000000"
 	}
 	if contrast(l, lum(on)) < 4.5 {
-		// Mid-tone colours that neither black nor white text can read.
-		if on == "#ffffff" {
-			return core.BrandAccent{}, &ContrastError{Theme: "dark"}
-		}
+		// A mid-tone neither black nor white text can read.
 		return core.BrandAccent{}, &ContrastError{Theme: "light"}
 	}
 	if contrast(l, lum(LightCard)) < 3 {

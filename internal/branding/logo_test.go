@@ -69,6 +69,21 @@ func TestCheckLogoSVG(t *testing.T) {
 		`<html ` + ns + `><body/></html>`,
 		`<svg ` + ns + `><circle r="4"></svg>`,
 		strings.Repeat(" ", 10),
+		`<svg ` + ns + `><style>@import u<!---->rl(http://x)</style></svg>`,
+		`<svg ` + ns + `><style>u<![CDATA[rl(http://x)]]></style></svg>`,
+		`<svg ` + ns + `><style>a{fill:\75rl(http://x)}</style></svg>`,
+		`<svg ` + ns + `><style>@\69mport "x";</style></svg>`,
+		`<!DOCTYPE svg [<!ENTITY a "b">]><svg ` + ns + `/>`,
+		`<?xml-stylesheet href="http://x/a.css"?><svg ` + ns + `/>`,
+		`<svg ` + ns + `><set attributeName="href" to="http://x"/></svg>`,
+		`<svg ` + ns + `><animateTransform attributeName="x"/></svg>`,
+		`<svg ` + ns + `><circle style="fill:url(http://x)"/></svg>`,
+		`<svg ` + ns + `><circle style="fill:\75rl(x)"/></svg>`,
+		`<svg ` + ns + `><a href="java&#9;script:alert(1)"><circle r="1"/></a></svg>`,
+		`<svg ` + ns + `><a xlink:href="java&#10;script:x" xmlns:xlink="http://www.w3.org/1999/xlink"/></svg>`,
+	}
+	if _, err := CheckLogo([]byte(`<svg ` + ns + `><circle style="fill:#123"/></svg>`)); err != nil {
+		t.Errorf("plain style attribute refused: %v", err)
 	}
 	for _, s := range bad {
 		if _, err := CheckLogo([]byte(s)); err == nil {

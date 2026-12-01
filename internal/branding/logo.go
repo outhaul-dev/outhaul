@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/outhaul-dev/outhaul/internal/core"
 )
@@ -51,6 +52,7 @@ func checkSVG(data []byte) error {
 	dec.Strict = true
 	root := false
 	inStyle := 0
+	var styleText strings.Builder
 	for {
 		tok, err := dec.Token()
 		if err == io.EOF {
@@ -60,6 +62,12 @@ func checkSVG(data []byte) error {
 			return errLogoType
 		}
 		switch t := tok.(type) {
+		case xml.Directive:
+			return bad
+		case xml.ProcInst:
+			if t.Target != "xml" {
+				return bad
+			}
 		case xml.StartElement:
 			name := t.Name.Local
 			if !root {
@@ -68,7 +76,7 @@ func checkSVG(data []byte) error {
 				}
 				root = true
 			}
-			if name == "script" || name == "foreignObject" {
+			if name == "script" || name == "foreignObject" || name == "set" || strings.HasPrefix(name, "animate") {
 				return bad
 			}
 			if name == "style" {
@@ -82,20 +90,26 @@ func checkSVG(data []byte) error {
 				if l == "href" && !strings.HasPrefix(strings.TrimSpace(a.Value), "#") {
 					return bad
 				}
-				if strings.Contains(strings.ToLower(a.Value), "javascript:") {
+				if l == "style" && badCSS(a.Value) {
+					return bad
+				}
+				if strings.Contains(squash(a.Value), "javascript:") {
 					return bad
 				}
 			}
 		case xml.EndElement:
 			if t.Name.Local == "style" {
 				inStyle--
+				if inStyle == 0 {
+					if badCSS(styleText.String()) {
+						return bad
+					}
+					styleText.Reset()
+				}
 			}
 		case xml.CharData:
 			if inStyle > 0 {
-				s := strings.ToLower(string(t))
-				if strings.Contains(s, "@import") || strings.Contains(s, "url(") {
-					return bad
-				}
+				styleText.Write(t)
 			}
 		}
 	}
@@ -103,4 +117,22 @@ func checkSVG(data []byte) error {
 		return errLogoType
 	}
 	return nil
+}
+
+// badCSS reports style text that could fetch a file or hide a fetch: an
+// import, a url(), or any backslash (CSS escapes can spell either).
+func badCSS(s string) bool {
+	s = strings.ToLower(s)
+	return strings.Contains(s, "@import") || strings.Contains(s, "url(") || strings.Contains(s, `\`)
+}
+
+// squash lowercases s and drops whitespace and control characters, which a
+// browser ignores inside a URL scheme.
+func squash(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r <= ' ' || r == 0x7f {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, s)
 }
