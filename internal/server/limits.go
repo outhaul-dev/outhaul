@@ -71,5 +71,5 @@ func (s *Server) handleAppLimits(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "limits"), http.StatusSeeOther)
 }

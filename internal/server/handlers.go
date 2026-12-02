@@ -554,7 +554,7 @@ func (s *Server) handleAppSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "deploy-settings"), http.StatusSeeOther)
 }
 
 // handleUpdateAppKind changes an app's build strategy (nixpacks/dockerfile/
@@ -599,7 +599,7 @@ func (s *Server) handleUpdateAppKind(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "source"), http.StatusSeeOther)
 }
 
 // handleUpdateAppSource re-points an app at a different source (public/ssh/
@@ -669,7 +669,7 @@ func (s *Server) handleUpdateAppSource(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "source"), http.StatusSeeOther)
 }
 
 // createAppForm is the New app form as submitted. A refused create sends it back,
@@ -695,6 +695,12 @@ func submittedAppForm(r *http.Request) createAppForm {
 		Domain: field("domain"), ComposeService: field("compose_service"),
 		ComposePort: field("compose_port"), AutoDeploy: r.FormValue("auto_deploy") != "",
 	}
+}
+
+// appPanel is the app page opened at one of its panels (a section's id in
+// app.tmpl), so a save comes back to the form it was made in.
+func appPanel(id int64, panel string) string {
+	return "/apps/" + strconv.FormatInt(id, 10) + "#" + panel
 }
 
 // renderAppsWithError re-renders the apps list with the create form pre-filled
@@ -1477,7 +1483,7 @@ func (s *Server) finishDomainSave(ctx context.Context, w http.ResponseWriter, r 
 		http.Error(w, "The domain change was saved, but "+strings.Join(parts, " Also, "), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(app.ID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(app.ID, "domains"), http.StatusSeeOther)
 }
 
 // handleDeleteDomain removes a route. Removing an open row on a host that
@@ -1551,7 +1557,7 @@ func (s *Server) handleAddVolume(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not add volume (is that path already used?): "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "volumes"), http.StatusSeeOther)
 }
 
 // handleUpdateVolume changes a volume's mount path (its Docker name is fixed).
@@ -1580,7 +1586,7 @@ func (s *Server) handleUpdateVolume(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not update volume: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "volumes"), http.StatusSeeOther)
 }
 
 // handleDeleteVolume detaches a volume (removes the row); the Docker volume is
@@ -1600,7 +1606,7 @@ func (s *Server) handleDeleteVolume(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "volumes"), http.StatusSeeOther)
 }
 
 // parseVolumeForm validates the mount path. Volumes are only for
@@ -1825,7 +1831,7 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "env"), http.StatusSeeOther)
 }
 
 func (s *Server) handleDeleteEnv(w http.ResponseWriter, r *http.Request) {
@@ -1843,7 +1849,7 @@ func (s *Server) handleDeleteEnv(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "env"), http.StatusSeeOther)
 }
 
 func (s *Server) handleStopApp(w http.ResponseWriter, r *http.Request) {
@@ -2065,7 +2071,7 @@ func (s *Server) handleRegenerateWebhookSecret(w http.ResponseWriter, r *http.Re
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "webhook"), http.StatusSeeOther)
 }
 
 // distinctImages collects the unique unpruned image tags across deployments.

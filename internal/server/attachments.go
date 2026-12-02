@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 )
 
@@ -49,7 +48,7 @@ func (s *Server) handleAttachDatabase(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "databases"), http.StatusSeeOther)
 }
 
 // handleDetachDatabase removes one attachment; the database is untouched.
@@ -68,5 +67,5 @@ func (s *Server) handleDetachDatabase(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "databases"), http.StatusSeeOther)
 }

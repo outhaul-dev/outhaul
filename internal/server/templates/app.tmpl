@@ -251,7 +251,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 </section>
 
 <section class="tab" data-tab="networking">
-<section class="panel">
+<section class="panel" id="domains">
   <div class="log-head">
     <h2 class="panel-title">Domains</h2>
     {{if .CanChange}}<button type="button" class="btn btn-primary" onclick="openDomainDialog()">+ New domain</button>{{end}}
@@ -323,7 +323,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 {{end}}
 
 {{if ne .App.Kind "compose"}}
-<section class="panel">
+<section class="panel" id="volumes">
   <div class="log-head">
     <h2 class="panel-title">Volumes</h2>
     {{if .CanChange}}<button type="button" class="btn btn-primary" onclick="openVolumeDialog()">+ Add volume</button>{{end}}
@@ -364,7 +364,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 {{end}}
 {{end}}
 
-<section class="panel">
+<section class="panel" id="databases">
   <h2 class="panel-title">Databases</h2>
   {{if .Attachments}}
   <table class="table">
@@ -405,7 +405,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 </section>
 
 {{if .PreviewsAvailable}}
-<section class="panel">
+<section class="panel" id="previews">
   <h2 class="panel-title">Preview environments {{template "hint" "Give each open pull request its own throwaway copy of this app — a fresh isolated deploy (with its own copies of any attached databases), torn down automatically when the PR closes or goes idle."}}</h2>
   <p class="muted">Spin up an ephemeral copy of this app for each open pull request, torn down when the PR closes.</p>
   {{if .CanChange}}
@@ -453,7 +453,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 <section class="tab" data-tab="settings">
 {{if not .App.TemplateID}}
 {{if .CanChange}}
-<section class="panel">
+<section class="panel" id="deploy-settings">
   <h2 class="panel-title">Deploy settings</h2>
   <form method="post" action="/apps/{{.App.ID}}/settings" class="grid-form">
     {{if and (not .App.ParentID) (ne .App.Source "template")}}
@@ -497,7 +497,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
   <p class="muted env-note" data-trigger="branch">Watch paths: one glob per line (<span class="mono">*</span> within a folder, <span class="mono">**</span> across folders). When set, a push only auto-deploys if it changed a matching file; leave empty to deploy on every push to the branch.</p>
 </section>
 
-<section class="panel">
+<section class="panel" id="source">
   <div class="log-head"><h2 class="panel-title">Source &amp; build {{template "hint" "Change where this app's code comes from and how it is built. Changes take effect on the next deploy."}}</h2></div>
 
   <form method="post" action="/apps/{{.App.ID}}/source" class="grid-form">
@@ -605,7 +605,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 </script>
 {{end}}
 
-<section class="panel">
+<section class="panel" id="webhook">
   <h2 class="panel-title">Connect this repo</h2>
   {{if .App.RepoURL}}
   <p class="env-note">Clone URL:</p>
@@ -638,7 +638,7 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
 </section>
 {{end}}
 
-<section class="panel">
+<section class="panel" id="env">
   <h2 class="panel-title">Environment</h2>
   {{if .Env}}
   <table class="table">
@@ -732,7 +732,21 @@ git tag &lt;tag&gt; && git push outhaul &lt;tag&gt;   # a tag matching {{.App.Ta
     panels.forEach(function (p) { p.hidden = p.getAttribute('data-tab') !== name; });
     links.forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-tab-link') === name); });
   }
-  function fromHash() { activate((location.hash || '').replace(/^#/, '') || bar.getAttribute('data-default') || ''); }
+  // The hash is a tab's name, or the id of a panel inside a tab: a save
+  // redirects to its panel, so open that panel's tab and scroll to it.
+  function fromHash() {
+    var h = (location.hash || '').replace(/^#/, '');
+    if (h && names.indexOf(h) === -1) {
+      var el = document.getElementById(h);
+      var tab = el && el.closest('.tab[data-tab]');
+      if (tab) {
+        activate(tab.getAttribute('data-tab'));
+        el.scrollIntoView();
+        return;
+      }
+    }
+    activate(h || bar.getAttribute('data-default') || '');
+  }
   window.addEventListener('hashchange', fromHash);
   fromHash();
 })();

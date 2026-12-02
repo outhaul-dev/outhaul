@@ -56,7 +56,7 @@ func (s *Server) handleSavePreviewConfig(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "previews"), http.StatusSeeOther)
 }
 
 // destroyForkPreviews tears down parentID's previews of fork PRs. Turning
@@ -109,7 +109,7 @@ func (s *Server) handleDestroyPreview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/apps/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, appPanel(id, "previews"), http.StatusSeeOther)
 }
 
 // atoiDefault parses s as a positive int, returning def on error or non-positive.

@@ -201,8 +201,8 @@ func TestDestroyPreviewButton(t *testing.T) {
 	}
 	resp := e.postForm(t, "/apps/"+itoa(parent.ID)+"/previews/"+itoa(child.ID)+"/destroy", nil)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/apps/"+itoa(parent.ID) {
-		t.Fatalf("destroy = %d to %q, want 303 to the app", resp.StatusCode, resp.Header.Get("Location"))
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/apps/"+itoa(parent.ID)+"#previews" {
+		t.Fatalf("destroy = %d to %q, want 303 to the previews panel", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	if len(prev.destroyed) != 1 || prev.destroyed[0] != child.ID || prev.parentIDs[0] != parent.ID {
 		t.Fatalf("DestroyByID calls = parents %v children %v", prev.parentIDs, prev.destroyed)
