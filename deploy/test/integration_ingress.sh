@@ -37,7 +37,7 @@ set -u
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 net=outhaul-ingtest-net
-traefik_image=${INGTEST_TRAEFIK_IMAGE:-traefik:v3.7.6}
+traefik_image=${INGTEST_TRAEFIK_IMAGE:-traefik:v3.7.20}
 pebble_image=${INGTEST_PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:latest}
 chall_image=${INGTEST_CHALLTESTSRV_IMAGE:-ghcr.io/letsencrypt/pebble-challtestsrv:latest}
 python_image=python:3-slim
@@ -352,18 +352,24 @@ done
 # The header does not buy a ".." path a route. Traefik's own clean-up resolves
 # the plain forms before any rule is read, so those reach the row they name
 # (the same clean-up integration_gate.sh checks); the spellings that reach the
-# router still escaped get 404.
-for p in '/x/..%2f' '/x/..;/' '/x/..%00'; do
+# router still escaped get 404. From v3.7.18 the clean-up also resolves a ".."
+# that a path parameter follows ("..;"); an older Traefik leaves that one for
+# the rule to refuse, so either answer is right for it.
+for p in '/x/..%2f' '/x/..%00'; do
 	code=$(request https "app1.$domain" "$p" --path-as-is)
 	[ "$code" = 404 ] && pass "app1$p with the right header still gets 404" || fail "app1$p with the right header still gets 404" "status=$code" "$(cat "$work/b")"
 done
-code=$(request https "app1.$domain" '/x/../' --path-as-is)
-seen=$(sed -n 's/^path: //p' "$work/b" | head -1)
-if [ "$code" = 404 ] || { [ "$code" = 200 ] && [ "$seen" = / ]; }; then
-	pass "app1/x/../ is cleaned to / before a rule is read (status $code, path '${seen:-none}')"
-else
-	fail "app1/x/../ is either refused or cleaned to /" "status=$code path='$seen'"
-fi
+for p in '/x/../' '/x/..;/'; do
+	code=$(request https "app1.$domain" "$p" --path-as-is)
+	seen=$(sed -n 's/^path: //p' "$work/b" | head -1)
+	if [ "$code" = 404 ]; then
+		pass "app1$p with the right header gets 404"
+	elif [ "$code" = 200 ] && [ "$seen" = / ]; then
+		pass "app1$p is cleaned to / before a rule is read (status $code, path '$seen')"
+	else
+		fail "app1$p is either refused or cleaned to /" "status=$code path='$seen'"
+	fi
+done
 echo
 
 echo "== HTTPS only publishes no port 80"

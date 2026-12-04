@@ -41,7 +41,7 @@ func main() {
 	}
 	pc := traefik.ProxyConfig{
 		ContainerName:  "outhaul-traefik",
-		Image:          "traefik:v3.7.6",
+		Image:          "traefik:v3.7.20",
 		Network:        "outhaul",
 		HTTPPort:       "80",
 		HTTPSPort:      "443",

@@ -97,7 +97,7 @@ by DNS-01. On a CDN-fronted install the CDN usually routes only names under the
 wildcard; a name outside it is still useful for an apex domain or a second
 zone.
 
-Checked on `traefik:v3.7.6`: a host that already had its own certificate keeps
+Checked on `traefik:v3.7.20`: a host that already had its own certificate keeps
 it when the wildcard is turned on over the same `acme.json`; it is not
 re-issued from the wildcard until the stored certificate is no longer used.
 `deploy/test/integration_ingress.sh` reports what a run sees.
@@ -203,7 +203,7 @@ same variable as `X-Real-Ip`, so without this a visitor could still choose the
 address such an app reads. It is blunt on purpose: an app's own header with an
 underscore in its name, such as `My_App_Header`, is dropped too, while trust is
 on. An entrypoint that trusts nobody already drops them. The flag needs Traefik
-v3.7.6 or newer, the version Outhaul bundles; if `OUTHAUL_TRAEFIK_IMAGE` pins an
+v3.7.6 or newer (Outhaul bundles v3.7.20); if `OUTHAUL_TRAEFIK_IMAGE` pins an
 older image, upgrade it before setting `OUTHAUL_TRUSTED_PROXIES`.
 
 If the file is missing, Traefik disables the routers on the entrypoints that name

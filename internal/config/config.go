@@ -25,12 +25,12 @@ import (
 
 // DefaultTraefikImage is the Traefik image Outhaul pulls and manages. Pinned to
 // a specific version so upgrades are deliberate.
-const DefaultTraefikImage = "traefik:v3.7.6"
+const DefaultTraefikImage = "traefik:v3.7.20"
 
 // DefaultCloudflaredImage is the cloudflared image Outhaul runs for a Cloudflare
 // Tunnel. Pinned so upgrades are deliberate; override with
 // OUTHAUL_CLOUDFLARED_IMAGE.
-const DefaultCloudflaredImage = "cloudflare/cloudflared:2026.7.0"
+const DefaultCloudflaredImage = "cloudflare/cloudflared:2026.11.2"
 
 // Config holds resolved runtime settings.
 type Config struct {

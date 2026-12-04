@@ -254,7 +254,7 @@ No config files — defaults with `OUTHAUL_*` environment overrides:
 | `OUTHAUL_DATA_DIR`      | `/var/lib/outhaul`   | SQLite DB and build work dirs             |
 | `OUTHAUL_LISTEN_ADDR`   | `:8080`              | Admin UI / API listen address             |
 | `OUTHAUL_DOCKER_HOST`   | (SDK env default)    | Docker endpoint                           |
-| `OUTHAUL_TRAEFIK_IMAGE` | `traefik:v3.3`       | Managed Traefik image                     |
+| `OUTHAUL_TRAEFIK_IMAGE` | `traefik:v3.7.20`    | Managed Traefik image                     |
 | `OUTHAUL_NETWORK`       | `outhaul`            | Shared Docker network for app containers  |
 | `OUTHAUL_CONTAINER_POLICY` | unset (off)       | Refuse Compose files that reach the host or another app — see [docs/GUARD-RAILS.md](docs/GUARD-RAILS.md) |
 | `OUTHAUL_COMPOSE_RESTART` | unset (only the Compose file's own policies) | `unless-stopped` gives every Compose service that states no restart policy of its own one, so Docker brings the stack back after a reboot; needs Docker Compose 2.35 or newer — see [docs/SHARED-HOST.md](docs/SHARED-HOST.md) |

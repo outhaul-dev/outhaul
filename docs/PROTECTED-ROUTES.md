@@ -508,7 +508,7 @@ stay protected. A new preview's own address will require sign-in too." See
 ## Testing so far
 
 `deploy/test/integration_gate.sh` puts the labels Outhaul gives protected and open
-domains on a real Traefik (`traefik:v3.7.6`, Outhaul's default), with a small
+domains on a real Traefik (`traefik:v3.7.20`, Outhaul's default), with a small
 stand-in answering for Outhaul, and checks what reaches the app. The rest is covered
 by Outhaul's unit tests.
 

@@ -34,7 +34,7 @@
 #     as the byte.
 #   - a container Compose creates from the override gatelabels -compose
 #     prints, never started, whose labels are compared with the ones above.
-#   - six Traefiks (GATETEST_TRAEFIK_IMAGE, default traefik:v3.7.6), on
+#   - six Traefiks (GATETEST_TRAEFIK_IMAGE, default traefik:v3.7.20), on
 #     loopback ports only:
 #       main      web and websecure side by side, with no redirect, so each
 #                 row's HTTP and HTTPS routers are both checked. Outhaul runs
@@ -186,7 +186,7 @@ gate_c=outhaul-gatetest-gate
 alias_c=outhaul-gatetest-alias
 probe_c=outhaul-gatetest-probe
 compose_c=outhaul-gatetest-compose-web-1
-traefik_image=${GATETEST_TRAEFIK_IMAGE:-traefik:v3.7.6}
+traefik_image=${GATETEST_TRAEFIK_IMAGE:-traefik:v3.7.20}
 python_image=python:3-slim
 admin_port=8080
 if [ "$mode" = outhaul ]; then admin_port=$outhaul_port; fi

@@ -242,9 +242,11 @@ func RouterName(appName string, domainID int64) string {
 // itself), or the end. An app that decodes the path can end the segment at any
 // of those. PathRegexp sees the path still escaped, after Traefik's own
 // clean-up has resolved the plain "/../" forms and decoded "%2e" and "%00"
-// (to the NUL byte, even beside an escaped "/"), as checked on traefik:v3.7.6
-// by deploy/test/integration_gate.sh. "%00" is matched too, for a Traefik that
-// leaves it escaped.
+// (to the NUL byte, even beside an escaped "/"), as checked on traefik:v3.7.20
+// by deploy/test/integration_gate.sh. From v3.7.18 that clean-up also resolves
+// a ".." that a path parameter follows ("..;"), so such a path reaches the row
+// it names; ";" stays in the pattern for an older Traefik, which leaves it.
+// "%00" is matched too, for a Traefik that leaves it escaped.
 const traversalPattern = `(?i)(^|/|%2f|\\|%5c)(\.|%2e){2}(/|%2f|\\|%5c|;|%3b|%3f|%23|%00|\x00|$)`
 
 // traversalTerm is the part of every Rule that refuses such a path.
