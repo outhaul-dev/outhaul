@@ -188,6 +188,7 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	s.recordSecurity(r, core.SecurityChange, user.Display(), "first system admin created, with the setup link")
 	if err := s.login(w, r, user); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -233,6 +234,7 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	user, err := s.checkPassword(r.Context(), r.FormValue("username"), r.FormValue("password"))
 	var locked *signInLockedError
 	if errors.As(err, &locked) {
+		s.recordPasswordRefused(r, r.FormValue("username"), "password; the name is locked after repeated failures")
 		w.Header().Set("Retry-After", strconv.Itoa(locked.retryAfter()))
 		s.loginPage(w, r, http.StatusTooManyRequests, locked.Error())
 		return
@@ -274,12 +276,14 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	s.endReplacedGateSession(r, gateToken)
 	s.finishLogin(w, r, user, sess.Token, sess.ExpiresAt)
+	s.recordSecurity(r, core.SecuritySignIn, user.Display(), "password")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Server) loginFailed(w http.ResponseWriter, r *http.Request, cause error) {
 	// Do not leak whether the username exists.
 	_ = cause
+	s.recordPasswordRefused(r, r.FormValue("username"), "password")
 	s.loginPage(w, r, http.StatusUnauthorized, "Invalid username or password.")
 }
 

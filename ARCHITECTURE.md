@@ -958,6 +958,7 @@ outhaul/
     sso/                      # OIDC sign-in: discovery, authorization code flow with PKCE, ID token verification (go-oidc)
     githttp/                  # git push, fetch and clone over HTTPS: the handler, the client address, the failed-attempt limiter
     pushauth/                 # the role check a push, fetch or clone needs, shared by the SSH and HTTPS transports
+    seclog/                   # the security log: a row and a log line per sign-in, refusal and change, with a cap on floods
     config/                   # data dir resolution, env-var overrides, defaults
         config.go
 

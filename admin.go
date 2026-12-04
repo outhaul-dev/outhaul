@@ -13,8 +13,10 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/outhaul-dev/outhaul/internal/config"
+	"github.com/outhaul-dev/outhaul/internal/core"
 	"github.com/outhaul-dev/outhaul/internal/server"
 	"github.com/outhaul-dev/outhaul/internal/store"
 	"golang.org/x/term"
@@ -37,7 +39,7 @@ func runAdmin(args []string, getenv config.Getenv, stdin io.Reader, stdout, stde
 
 // adminCreate creates a password system admin in the database the server uses.
 // It never creates or migrates the database, and it writes nothing to
-// Outhaul's log.
+// Outhaul's log, only an event to the security log's table.
 func adminCreate(ctx context.Context, cfg config.Config, name string, stdin io.Reader, out io.Writer) error {
 	if err := server.ValidUsername(name); err != nil {
 		return err
@@ -79,6 +81,14 @@ func adminCreate(ctx context.Context, cfg config.Config, name string, stdin io.R
 			return fmt.Errorf("There is already an account called %s.", name)
 		}
 		return err
+	}
+	// Always recorded, as this can't tell whether the server's security log is
+	// on: the setting is in the service's environment, not this shell's.
+	if err := st.AddSecurityEvent(ctx, core.SecurityEvent{
+		At: time.Now(), Kind: core.SecurityChange,
+		Detail: fmt.Sprintf("system admin %q created on the server, with outhaul admin create", name),
+	}); err != nil {
+		fmt.Fprintf(out, "The security log doesn't have this: %v\n", err)
 	}
 	fmt.Fprintf(out, "Created system admin %q.\n", name)
 	return nil

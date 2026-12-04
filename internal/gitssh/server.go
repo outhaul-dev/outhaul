@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/outhaul-dev/outhaul/internal/core"
 	"github.com/outhaul-dev/outhaul/internal/gitrepo"
 	"github.com/outhaul-dev/outhaul/internal/pushauth"
+	"github.com/outhaul-dev/outhaul/internal/seclog"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -67,6 +69,8 @@ type Server struct {
 	keyring Keyring
 	repos   *gitrepo.Manager
 
+	security *seclog.Recorder // nil unless the security log is on
+
 	mu sync.Mutex
 	ln net.Listener
 }
@@ -90,6 +94,67 @@ func New(hostKey ssh.Signer, keyring Keyring, repos *gitrepo.Manager) *Server {
 	cfg.AddHostKey(hostKey)
 	s.cfg = cfg
 	return s
+}
+
+// SetSecurityLog records refused connections and each use of a push key. Call
+// it before Listen.
+func (s *Server) SetSecurityLog(rec *seclog.Recorder) { s.security = rec }
+
+// connConfig is the server's configuration for one connection, and a function
+// that says what was refused on it. A client offers its keys one after
+// another, so a refused key alone means nothing; only a connection that never
+// got in does.
+func (s *Server) connConfig() (cfg *ssh.ServerConfig, refused func() string) {
+	if s.security == nil {
+		return s.cfg, func() string { return "" }
+	}
+	c := *s.cfg
+	var tried int
+	var last string
+	c.PublicKeyCallback = func(m ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+		last = ssh.FingerprintSHA256(key)
+		return s.cfg.PublicKeyCallback(m, key)
+	}
+	c.AuthLogCallback = func(_ ssh.ConnMetadata, method string, err error) {
+		// Every client starts with "none", to ask what it may try.
+		if err != nil && method != "none" {
+			tried++
+		}
+	}
+	return &c, func() string {
+		switch {
+		case tried == 0:
+			return "" // a port scan, or a client that went away
+		case last == "":
+			return "SSH, with no key; only push keys are accepted"
+		}
+		return "SSH; unknown key, last " + last
+	}
+}
+
+// recordUse records what the owner of the key with fingerprint fp did, or
+// wasn't allowed to do.
+func (s *Server) recordUse(ctx context.Context, kind, fp string, addr netip.Addr, what string) {
+	if s.security == nil {
+		return
+	}
+	var account, label string
+	if pk, ok, err := s.keyring.FindPushKeyByFingerprint(ctx, fp); err == nil && ok {
+		label = pk.Label
+		if u, err := s.keyring.GetUser(ctx, pk.UserID); err == nil {
+			account = u.Display()
+		}
+	}
+	s.security.Record(ctx, kind, account, addr, fmt.Sprintf("SSH, push key %q: %s", label, what))
+}
+
+// peerAddr is the address at the other end of a connection.
+func peerAddr(a net.Addr) netip.Addr {
+	ap, err := netip.ParseAddrPort(a.String())
+	if err != nil {
+		return netip.Addr{}
+	}
+	return ap.Addr().Unmap()
 }
 
 // Listen binds addr and stores the listener. Call before Serve so a bind
@@ -190,8 +255,13 @@ func (s *Server) handleConn(ctx context.Context, nConn net.Conn) {
 	// Bound the unauthenticated handshake; clear the deadline after, since a
 	// legitimate push/fetch transfer can take arbitrarily long.
 	_ = nConn.SetDeadline(time.Now().Add(30 * time.Second))
-	sconn, chans, reqs, err := ssh.NewServerConn(nConn, s.cfg)
+	addr := peerAddr(nConn.RemoteAddr())
+	cfg, refused := s.connConfig()
+	sconn, chans, reqs, err := ssh.NewServerConn(nConn, cfg)
 	if err != nil {
+		if why := refused(); why != "" {
+			s.security.Record(ctx, core.SecurityGitRefused, "", addr, why)
+		}
 		return
 	}
 	_ = nConn.SetDeadline(time.Time{})
@@ -211,11 +281,11 @@ func (s *Server) handleConn(ctx context.Context, nConn net.Conn) {
 		if err != nil {
 			continue
 		}
-		go s.handleSession(connCtx, ch, chReqs, fp)
+		go s.handleSession(connCtx, ch, chReqs, fp, addr)
 	}
 }
 
-func (s *Server) handleSession(ctx context.Context, ch ssh.Channel, reqs <-chan *ssh.Request, fp string) {
+func (s *Server) handleSession(ctx context.Context, ch ssh.Channel, reqs <-chan *ssh.Request, fp string, addr netip.Addr) {
 	defer ch.Close()
 	for req := range reqs {
 		if req.Type != "exec" {
@@ -228,7 +298,7 @@ func (s *Server) handleSession(ctx context.Context, ch ssh.Channel, reqs <-chan 
 			return
 		}
 		req.Reply(true, nil)
-		code := s.runGit(ctx, ch, payload.Command, fp)
+		code := s.runGit(ctx, ch, payload.Command, fp, addr)
 		sendExit(ch, code)
 		return
 	}
@@ -236,7 +306,7 @@ func (s *Server) handleSession(ctx context.Context, ch ssh.Channel, reqs <-chan 
 
 // runGit validates the command, resolves + lazily inits the bare repo, and runs
 // the git subprocess wired to the channel. Returns the process exit code.
-func (s *Server) runGit(ctx context.Context, ch ssh.Channel, command, fp string) uint32 {
+func (s *Server) runGit(ctx context.Context, ch ssh.Channel, command, fp string, addr netip.Addr) uint32 {
 	verb, repo, err := parseGitCommand(command)
 	if err != nil {
 		fmt.Fprintf(ch.Stderr(), "outhaul: %v\n", err)
@@ -265,6 +335,7 @@ func (s *Server) runGit(ctx context.Context, ch ssh.Channel, command, fp string)
 			fmt.Fprintf(ch.Stderr(), "outhaul: could not check permission for '%s'\n", repo)
 			return 1
 		}
+		s.recordUse(ctx, core.SecurityGitDenied, fp, addr, "may not use "+repo)
 		fmt.Fprintf(ch.Stderr(), "outhaul: you don't have permission to use '%s'\n", repo)
 		return 1
 	}
@@ -283,6 +354,7 @@ func (s *Server) runGit(ctx context.Context, ch ssh.Channel, command, fp string)
 		return 1
 	}
 	sub := verb[len("git-"):] // "receive-pack" / "upload-pack"
+	s.recordUse(ctx, core.SecurityGit, fp, addr, core.GitUse(verb)+repo)
 	cmd := exec.CommandContext(ctx, "git", sub, dir)
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME")}
 	cmd.Stdin = ch

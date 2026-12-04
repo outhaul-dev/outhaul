@@ -41,6 +41,7 @@ import (
 	"github.com/outhaul-dev/outhaul/internal/logstream"
 	"github.com/outhaul-dev/outhaul/internal/previewmgr"
 	"github.com/outhaul-dev/outhaul/internal/prune"
+	"github.com/outhaul-dev/outhaul/internal/seclog"
 	"github.com/outhaul-dev/outhaul/internal/secret"
 	"github.com/outhaul-dev/outhaul/internal/server"
 	"github.com/outhaul-dev/outhaul/internal/store"
@@ -400,7 +401,16 @@ func serve() error {
 		self = ""
 	}
 	repos := gitrepo.New(cfg.GitDir(), self, cfg.GitHookSocketPath())
-	sshSrv, bridgeUp := startGitPush(workerCtx, cfg, st, worker, broker, naming, repos, self)
+	// The security log; nil records nothing. Events kept while it was on still
+	// go when they are too old.
+	var security *seclog.Recorder
+	if cfg.SecurityLog {
+		security = seclog.New(st, time.Now)
+	}
+	if err := st.PruneSecurityEvents(context.Background(), time.Now().Add(-seclog.KeepFor), seclog.KeepEach); err != nil {
+		log.Printf("WARNING: prune the security log: %v", err)
+	}
+	sshSrv, bridgeUp := startGitPush(workerCtx, cfg, st, worker, broker, naming, repos, self, security)
 
 	// Preview environments: per-PR ephemeral child apps. They post PR comments
 	// as the app's own connected account.
@@ -449,21 +459,26 @@ func serve() error {
 		return fmt.Errorf("build server: %w", err)
 	}
 	srv.SetRepos(repos)
-	if cfg.GitHTTP {
+	if cfg.GitHTTP || cfg.SecurityLog {
 		// Validate has refused a bad entry already.
 		trusted, err := githttp.ParseTrusted(cfg.TrustedProxies)
 		if err != nil {
-			log.Printf("WARNING: git over HTTPS reads client addresses as if OUTHAUL_TRUSTED_PROXIES were unset: %v", err)
+			log.Printf("WARNING: client addresses are read as if OUTHAUL_TRUSTED_PROXIES were unset: %v", err)
 			trusted = nil
 		}
 		proxies := githttp.Proxies{Trusted: trusted, TrustAll: cfg.TrustAllProxies, Traefik: traefikAddr(cfg, dc)}
-		srv.SetGitHTTP(server.GitHTTPOptions{
-			DefaultDays: cfg.PushTokenDefaultDays,
-			MaxDays:     cfg.PushTokenMaxDays,
-			SSOMaxAge:   cfg.PushTokenSSOMaxAge,
-			ClientAddr:  proxies.ClientAddr,
-			BridgeReady: func() bool { return bridgeUp },
-		})
+		if cfg.SecurityLog {
+			srv.SetSecurityLog(security, proxies.ClientAddr)
+		}
+		if cfg.GitHTTP {
+			srv.SetGitHTTP(server.GitHTTPOptions{
+				DefaultDays: cfg.PushTokenDefaultDays,
+				MaxDays:     cfg.PushTokenMaxDays,
+				SSOMaxAge:   cfg.PushTokenSSOMaxAge,
+				ClientAddr:  proxies.ClientAddr,
+				BridgeReady: func() bool { return bridgeUp },
+			})
+		}
 	}
 	srv.SetRouting(traefik.RoutingFrom(cfg, false))
 	go func() {
@@ -1228,7 +1243,7 @@ func shutdown(httpServer *http.Server, stopWorker context.CancelFunc, workerDone
 // if the SSH server is off or could not start, and whether the bridge is
 // listening, without which no push over HTTPS can deploy. The hook socket and
 // the bare repositories are set up either way.
-func startGitPush(ctx context.Context, cfg config.Config, st *store.Store, worker *deploy.Worker, broker *logstream.Broker, naming core.Naming, repos *gitrepo.Manager, self string) (*gitssh.Server, bool) {
+func startGitPush(ctx context.Context, cfg config.Config, st *store.Store, worker *deploy.Worker, broker *logstream.Broker, naming core.Naming, repos *gitrepo.Manager, self string, security *seclog.Recorder) (*gitssh.Server, bool) {
 	if self == "" {
 		return nil, false
 	}
@@ -1261,6 +1276,7 @@ func startGitPush(ctx context.Context, cfg config.Config, st *store.Store, worke
 		return nil, true
 	}
 	sshSrv := gitssh.New(hostKey, st, repos)
+	sshSrv.SetSecurityLog(security)
 	if err := sshSrv.Listen(addr); err != nil {
 		log.Printf("WARNING: git-push SSH server disabled (bind %s): %v", addr, err)
 		return nil, true
@@ -1275,7 +1291,7 @@ func startGitPush(ctx context.Context, cfg config.Config, st *store.Store, worke
 }
 
 // traefikAddr is Outhaul's own Traefik's address on the shared network, the
-// one peer whose X-Forwarded-For git over HTTPS believes: OUTHAUL_TRAEFIK_IP
+// one peer whose X-Forwarded-For git over HTTPS and the security log believe: OUTHAUL_TRAEFIK_IP
 // when set, otherwise Docker's answer, remembered for a minute. A failure is
 // remembered as long, and while it lasts ok is false.
 func traefikAddr(cfg config.Config, dc docker.Client) func(context.Context) (netip.Addr, bool) {
@@ -1306,7 +1322,7 @@ func traefikAddrAt(cfg config.Config, dc docker.Client, now func() time.Time) fu
 		defer cancel()
 		addr, ok = netip.Addr{}, false
 		if ip, err := dc.ContainerIP(ctx, traefikContainer, cfg.Network); err != nil {
-			log.Printf("git over HTTPS: find Traefik's address on %s (retried in a minute): %v", cfg.Network, err)
+			log.Printf("client addresses: find Traefik's address on %s (retried in a minute): %v", cfg.Network, err)
 		} else if a, err := netip.ParseAddr(ip); err == nil {
 			addr, ok = a.Unmap(), true
 		}

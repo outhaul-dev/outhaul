@@ -1768,3 +1768,24 @@ func TestGitHTTPSettings(t *testing.T) {
 		t.Errorf("http url: %v", err)
 	}
 }
+
+func TestSecurityLogSetting(t *testing.T) {
+	load := func(v string) Config {
+		return Load(func(k string) string {
+			if k == "OUTHAUL_SECURITY_LOG" {
+				return v
+			}
+			return ""
+		})
+	}
+	for v, want := range map[string]bool{"": false, "off": false, "on": true, "True": true} {
+		c := load(v)
+		if err := c.Validate(); err != nil || c.SecurityLog != want {
+			t.Errorf("%q -> %v, %v, want %v", v, c.SecurityLog, err, want)
+		}
+	}
+	c := load("maybe")
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "OUTHAUL_SECURITY_LOG") {
+		t.Errorf("Validate = %v, want an error naming OUTHAUL_SECURITY_LOG", err)
+	}
+}

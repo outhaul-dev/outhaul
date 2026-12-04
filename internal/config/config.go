@@ -65,6 +65,7 @@ type Config struct {
 	PruneBuildCache    bool          // nightly prune of the daemon-wide build cache; off for a shared host
 	AdminDirect        bool          // the admin UI listens on every interface (default); false: loopback + the Docker gateway
 	SignInBackoff      bool          // OUTHAUL_SIGNIN_BACKOFF: lock a username after repeated failed password sign-ins
+	SecurityLog        bool          // OUTHAUL_SECURITY_LOG: record sign-ins, refusals and changes to who can do what
 
 	PublicURL         string // externally reachable base URL of the admin UI (for GitHub callbacks/webhooks); empty disables GitHub App setup
 	ProtectNewDomains bool   // OUTHAUL_PROTECT_NEW_DOMAINS: a new domain row requires sign-in
@@ -150,6 +151,7 @@ func Load(getenv Getenv) Config {
 		PruneBuildCache:    p.boolDefault("OUTHAUL_PRUNE_BUILD_CACHE", true),
 		AdminDirect:        p.boolDefault("OUTHAUL_ADMIN_DIRECT", true),
 		SignInBackoff:      p.bool("OUTHAUL_SIGNIN_BACKOFF"),
+		SecurityLog:        p.bool("OUTHAUL_SECURITY_LOG"),
 
 		PublicURL:         p.url("OUTHAUL_PUBLIC_URL"),
 		ProtectNewDomains: p.bool("OUTHAUL_PROTECT_NEW_DOMAINS"),

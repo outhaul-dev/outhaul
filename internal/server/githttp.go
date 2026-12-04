@@ -45,6 +45,7 @@ func (s *Server) gitHandler() *githttp.Handler {
 		OnPublicHost:  s.onPublicHost,
 		PlainHTTP:     s.gitPlainHTTP,
 		StreamContext: s.streamContext,
+		Security:      s.security,
 		Ready:         func() bool { return repos != nil && (bridgeReady == nil || bridgeReady()) },
 	})
 	return s.git

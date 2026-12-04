@@ -19,6 +19,7 @@ import (
 	"github.com/outhaul-dev/outhaul/internal/core"
 	"github.com/outhaul-dev/outhaul/internal/gitrepo"
 	"github.com/outhaul-dev/outhaul/internal/pushauth"
+	"github.com/outhaul-dev/outhaul/internal/seclog"
 )
 
 // Store is what the handler reads (the store satisfies it).
@@ -44,6 +45,7 @@ type Options struct {
 	Ready         func() bool      // the hook bridge is listening; nil means yes
 	Now           func() time.Time // nil means time.Now
 	KeepAlive     int              // seconds; 0 means 5
+	Security      *seclog.Recorder // nil unless the security log is on
 }
 
 // Handler serves git's smart HTTP protocol for push apps: push, fetch and
@@ -211,6 +213,7 @@ func (h *Handler) serve(c *gitCall, advertise bool) {
 	}
 	if owner.SignIn == core.SignInSSO && (owner.LastSignInAt == nil || now.Sub(*owner.LastSignInAt) > h.o.SSOMaxAge) {
 		age := ageText(h.o.SSOMaxAge)
+		h.recordUse(c, core.SecurityGitDenied, owner, tok, "the last SSO sign-in was more than "+age+" ago")
 		h.refuse(c, http.StatusForbidden, "sso",
 			fmt.Sprintf("refused push token %d: user %d last signed in with SSO more than %s ago", tok.ID, owner.ID, age),
 			"outhaul: your last SSO sign-in to Outhaul was more than "+age+" ago. Sign in at "+h.o.PublicURL+"/login, then push again.")
@@ -240,6 +243,7 @@ func (h *Handler) serve(c *gitCall, advertise bool) {
 		return
 	}
 	if !allowed {
+		h.recordUse(c, core.SecurityGitDenied, owner, tok, "may not use "+c.name)
 		h.refuse(c, http.StatusForbidden, "role",
 			fmt.Sprintf("refused push token %d: user %d may not use app %s", tok.ID, tok.UserID, c.name),
 			"outhaul: you don't have permission to use '"+c.name+"'")
@@ -278,6 +282,12 @@ func (h *Handler) serve(c *gitCall, advertise bool) {
 		}
 	}
 
+	// A push, fetch or clone starts with one request for the refs, and may
+	// make several after it.
+	if advertise {
+		h.recordUse(c, core.SecurityGit, owner, tok, core.GitUse(c.service)+c.name)
+	}
+
 	args := gitArgs(c.service, h.o.KeepAlive, advertise, dir)
 	env := gitEnv(c.r, c.service, tok.ID, c.addr)
 	if advertise {
@@ -310,6 +320,7 @@ func (h *Handler) signIn(c *gitCall, password string) (core.PushToken, bool) {
 	if found && !tok.Expired(h.o.Now(), h.o.MaxDays) {
 		return tok, true
 	}
+	h.recordRefused(c, tok, found)
 	if wait, limited := h.o.Limiter.Fail(c.addr); limited {
 		// Not logged: a flood of these is what the limit keeps out of the log.
 		secs := int((wait + time.Second - 1) / time.Second)
@@ -326,6 +337,27 @@ func (h *Handler) signIn(c *gitCall, password string) (core.PushToken, bool) {
 	}
 	h.refuse(c, http.StatusUnauthorized, "token", "refused a push token that isn't valid", h.invalidToken())
 	return core.PushToken{}, false
+}
+
+// recordRefused puts a bad or expired token in the security log. The log has
+// its own limit on a flood of them.
+func (h *Handler) recordRefused(c *gitCall, tok core.PushToken, found bool) {
+	if h.o.Security == nil {
+		return
+	}
+	ctx := c.r.Context()
+	if found {
+		if owner, err := h.o.Store.GetUser(ctx, tok.UserID); err == nil {
+			h.recordUse(c, core.SecurityGitRefused, owner, tok, "expired")
+			return
+		}
+	}
+	h.o.Security.Record(ctx, core.SecurityGitRefused, "", c.addr, "HTTPS, a push token that isn't valid")
+}
+
+// recordUse puts what owner's token was used for in the security log.
+func (h *Handler) recordUse(c *gitCall, kind string, owner core.User, tok core.PushToken, what string) {
+	h.o.Security.Record(c.r.Context(), kind, owner.Display(), c.addr, fmt.Sprintf("HTTPS, push token %q: %s", tok.Label, what))
 }
 
 func (h *Handler) invalidToken() string {

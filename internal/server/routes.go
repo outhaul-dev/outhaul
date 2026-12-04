@@ -177,6 +177,9 @@ func (s *Server) routes() []route {
 	for _, p := range placeholderPages {
 		routes = append(routes, route{"GET /" + p.active, levelSystemAdmin, nil, s.handlePlaceholder(p)})
 	}
+	if s.security != nil {
+		routes = append(routes, route{"GET /security", levelSystemAdmin, nil, s.handleSecurity})
+	}
 	if s.gitHTTPOn() {
 		routes = append(routes,
 			route{"POST /account/push-tokens", levelAccount, nil, s.accountPage(s.handleAddPushToken)},

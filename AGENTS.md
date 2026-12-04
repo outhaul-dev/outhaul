@@ -246,6 +246,17 @@ fixed in five batches. All five are on `main`.
   the host. The two-at-a-time limit on hashing always applies. Failed push
   tokens are counted per address, not per name (see "Push tokens"); password
   sign-ins stay per username.
+- **The security log.** `OUTHAUL_SECURITY_LOG=on` records sign-ins, refusals and
+  changes through `seclog.Recorder` (nil when off). A new route that changes
+  something goes in `recordedChanges` (`internal/server/security.go`) or in the
+  exempt list of `TestEveryChangingRouteIsRecordedOrExempt`. A description
+  compares what was with what is, or goes by the status; the domain routes
+  compare, because they can answer 500 after saving. An event never holds a
+  secret, nor a typed username that is no account's. In the log line the address
+  comes before anything a visitor can choose, and the rest is quoted, because
+  fail2ban reads it. Refusals are capped per minute, and rows are kept per kind,
+  so a flood can't push out the changes. It only records: nothing is blocked.
+  See `docs/SECURITY-LOG.md`.
 - **Strict container policy is an allow-list.** A service key that isn't in
   `internal/compose/policy.go` is refused, including a key a newer Compose
   adds, so allowing a new key is a deliberate change with a test.

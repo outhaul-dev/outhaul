@@ -75,6 +75,10 @@ func TestAdminCreateMakesASystemAdmin(t *testing.T) {
 	if has, err := st.HasUser(context.Background()); err != nil || !has {
 		t.Errorf("HasUser = %v, %v; the first account must stop the setup URL", has, err)
 	}
+	events, err := st.ListSecurityEvents(context.Background(), nil, 0, 10)
+	if err != nil || len(events) != 1 || events[0].Kind != core.SecurityChange || !strings.Contains(events[0].Detail, "alice") {
+		t.Errorf("security events = %+v, %v, want the new admin", events, err)
+	}
 }
 
 func TestAdminCreateRefuses(t *testing.T) {

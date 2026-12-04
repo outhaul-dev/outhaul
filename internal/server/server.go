@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +29,7 @@ import (
 	"github.com/outhaul-dev/outhaul/internal/gitsource"
 	"github.com/outhaul-dev/outhaul/internal/hostmetrics"
 	"github.com/outhaul-dev/outhaul/internal/logstream"
+	"github.com/outhaul-dev/outhaul/internal/seclog"
 	"github.com/outhaul-dev/outhaul/internal/sso"
 	"github.com/outhaul-dev/outhaul/internal/store"
 	"github.com/outhaul-dev/outhaul/internal/traefik"
@@ -167,6 +169,9 @@ type Server struct {
 	signIn    *signInLimiter // nil unless OUTHAUL_SIGNIN_BACKOFF=on
 	signInLog onceAMinute    // the "locked" line; see checkPassword
 
+	security     *seclog.Recorder               // nil unless OUTHAUL_SECURITY_LOG=on
+	securityAddr func(*http.Request) netip.Addr // the address an event is recorded under; set with security
+
 	httpsPort string // the host port Traefik's HTTPS entrypoint is published on; see appPort
 
 	strictPolicy bool // OUTHAUL_CONTAINER_POLICY=strict: databases publish no host port
@@ -300,7 +305,7 @@ func (s *Server) syncCerts(ctx context.Context) {
 // parseTemplates builds one template set per page, each combining base.tmpl with
 // the page template (so every page can define its own "content" block).
 func (s *Server) parseTemplates() error {
-	pages := []string{"login", "setup", "noaccess", "gate_signout", "gate_refused", "overview", "projects", "project", "apps", "app", "database", "databases", "deployment", "containers", "github_connect", "settings", "restore", "placeholder", "templates", "domains", "volumes", "metrics", "users", "account_setup", "account", "branding_preview"}
+	pages := []string{"login", "setup", "noaccess", "gate_signout", "gate_refused", "overview", "projects", "project", "apps", "app", "database", "databases", "deployment", "containers", "github_connect", "settings", "restore", "placeholder", "templates", "domains", "volumes", "metrics", "users", "account_setup", "account", "branding_preview", "security"}
 	s.pages = make(map[string]*template.Template, len(pages))
 	for _, p := range pages {
 		t := template.New("base").Funcs(templateFuncs())
@@ -321,6 +326,9 @@ func (s *Server) Handler() http.Handler {
 	for _, rt := range s.routes() {
 		if rt.level == levelUnset {
 			panic("server: route " + rt.pattern + " has no access level")
+		}
+		if describe, ok := recordedChanges[rt.pattern]; ok && s.security != nil {
+			rt.handler = s.recordChange(describe, rt.handler)
 		}
 		mux.HandleFunc(rt.pattern, s.guard(rt))
 	}
@@ -388,6 +396,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	data["CanChange"] = s.canChange(r)
 	data["ProtectNewDomains"] = s.protectNew
 	data["DomainSuffix"] = s.naming.Suffix
+	data["SecurityLog"] = s.security != nil
 	data["HasRole"] = me.Role.AtLeast(core.RoleProjectViewer)
 	data["Theme"] = themeFrom(r)
 	// Where the theme switch returns to. A page a POST rendered has no address

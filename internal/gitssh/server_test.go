@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,7 @@ import (
 // testServer spins up a Server on 127.0.0.1:0 backed by a real store and a
 // gitrepo.Manager whose hooks are a no-op (/bin/true). It returns the store and
 // git root so callers can register keys and inspect bare repos.
-func testServer(t *testing.T) (*Server, *store.Store, string) {
+func testServer(t *testing.T, setups ...func(*Server, *store.Store)) (*Server, *store.Store, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -51,6 +52,9 @@ func testServer(t *testing.T) (*Server, *store.Store, string) {
 	}
 
 	srv := New(signer, st, repos)
+	for _, f := range setups {
+		f(srv, st)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -296,7 +300,7 @@ func TestRunGitRejectsNonPushApp(t *testing.T) {
 	fp := keyFor(t, st, admin.ID)
 
 	ch := &fakeChannel{}
-	code := srv.runGit(ctx, ch, "git-receive-pack 'pub'", fp)
+	code := srv.runGit(ctx, ch, "git-receive-pack 'pub'", fp, netip.Addr{})
 	if code != 1 {
 		t.Fatalf("runGit returned %d; want 1", code)
 	}

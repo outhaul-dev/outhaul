@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -239,7 +240,7 @@ func TestPermissionIsCheckedBeforeNonPushRefusal(t *testing.T) {
 	u := newUser(t, st, core.RoleProjectMember)
 	fp := keyFor(t, st, u.ID)
 	ch := &fakeChannel{}
-	if code := srv.runGit(ctx, ch, "git-receive-pack 'pubapp'", fp); code != 1 {
+	if code := srv.runGit(ctx, ch, "git-receive-pack 'pubapp'", fp, netip.Addr{}); code != 1 {
 		t.Fatalf("code = %d", code)
 	}
 	got := ch.stderr.String()
@@ -255,7 +256,7 @@ func TestStoreFailureDuringPermissionCheckIsNotReportedAsDenial(t *testing.T) {
 	fp := keyFor(t, st, u.ID)
 	srv.keyring = failingKeyring{srv.keyring}
 	ch := &fakeChannel{}
-	if code := srv.runGit(ctx, ch, "git-receive-pack 'fresh'", fp); code != 1 {
+	if code := srv.runGit(ctx, ch, "git-receive-pack 'fresh'", fp, netip.Addr{}); code != 1 {
 		t.Fatalf("code = %d; want the push refused", code)
 	}
 	got := ch.stderr.String()

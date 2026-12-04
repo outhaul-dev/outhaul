@@ -554,3 +554,7 @@ dialog.modal::backdrop { background: var(--backdrop); }
   :root:not([data-theme="light"]) .logo-light { display: none; }
   :root:not([data-theme="light"]) .logo-dark { display: block; }
 }
+
+/* Security log: the time and badge stay on one line; long addresses and key fingerprints break. */
+.seclog td:nth-child(-n+2) { white-space: nowrap; }
+.seclog td:nth-child(n+3) { overflow-wrap: anywhere; min-width: 110px; }

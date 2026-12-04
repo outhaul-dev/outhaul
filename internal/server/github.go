@@ -95,6 +95,14 @@ func (s *Server) handleGithubCallback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// GitHub sends the browser here, so there may be no session to name.
+	var account string
+	if sess, ok := s.currentSession(r); ok {
+		if u, err := s.store.GetUser(r.Context(), sess.UserID); err == nil {
+			account = u.Display()
+		}
+	}
+	s.recordSecurity(r, core.SecurityChange, account, "git source "+strconv.Quote(res.Slug)+" connected")
 	http.Redirect(w, r, "https://github.com/apps/"+res.Slug+"/installations/new", http.StatusSeeOther)
 }
 

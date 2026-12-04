@@ -101,6 +101,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if verifyErr != nil || !valid {
+		s.recordSecurity(r, core.SecuritySignInFailed, user.Display(), "wrong current password, when changing it while signed in")
 		http.Error(w, "Current password is incorrect.", http.StatusBadRequest)
 		return
 	}

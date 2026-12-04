@@ -375,6 +375,7 @@ func (s *Server) handleSSOCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if subtle.ConstantTimeCompare([]byte(flow.State), []byte(state)) != 1 {
 		log.Printf("sso: sign-in refused: the state doesn't match this browser's sign-in")
+		s.recordSecurity(r, core.SecuritySignInFailed, "", "SSO: the answer doesn't match this browser's sign-in")
 		ssoRefused(w, r, "sso_failed")
 		return
 	}
@@ -385,6 +386,7 @@ func (s *Server) handleSSOCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if e := q.Get("error"); e != "" {
 		log.Printf("sso: the provider refused the sign-in: %q %q", logText(e), logText(q.Get("error_description")))
+		s.recordSecurity(r, core.SecuritySignInFailed, "", "SSO: the provider refused it")
 		ssoRefusedFor(w, r, flow, "sso_failed")
 		return
 	}
@@ -410,11 +412,13 @@ func (s *Server) handleSSOCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, sso.ErrNoEmail) {
 		log.Printf("sso: sign-in refused: %v", err)
+		s.recordSecurity(r, core.SecuritySignInFailed, "", "SSO: the provider sent no email address")
 		ssoRefusedFor(w, r, flow, "sso_no_email")
 		return
 	}
 	if err != nil {
 		log.Printf("sso: sign-in refused: %v", err)
+		s.recordSecurity(r, core.SecuritySignInFailed, "", "SSO: the provider's answer couldn't be checked; Outhaul's log says why")
 		ssoRefusedFor(w, r, flow, "sso_failed")
 		return
 	}
@@ -440,6 +444,7 @@ func (s *Server) handleSSOCallback(w http.ResponseWriter, r *http.Request) {
 	if mapped && user.Role != previous {
 		log.Printf("sso: account %d (%s): role changed from %q to %q at sign-in; the groups claim held %d group(s)",
 			user.ID, user.Display(), previous, user.Role, len(id.Groups))
+		s.recordSecurity(r, core.SecurityChange, user.Display(), "own role changed from "+previous.Label()+" to "+user.Role.Label()+" by the provider's groups, at sign-in")
 	}
 	token, expires, err := s.createSession(r.Context(), user)
 	if err != nil {
@@ -483,6 +488,7 @@ func (s *Server) handleSSOCallback(w http.ResponseWriter, r *http.Request) {
 		s.endReplacedGateSession(r, gateToken)
 	}
 	s.finishLogin(w, r, user, token, expires)
+	s.recordSecurity(r, core.SecuritySignIn, user.Display(), "SSO")
 	// The new session replaces any this browser had; the old one stops working.
 	if old != "" {
 		if err := s.store.DeleteSession(r.Context(), old); err != nil {
@@ -505,7 +511,8 @@ func (s *Server) finishRouteSSO(w http.ResponseWriter, r *http.Request, p *ssoCo
 		http.Error(w, gateBadLinkCopy, http.StatusBadRequest)
 		return
 	}
-	if _, host, err := s.validReturnURL(r.Context(), flow.Return); err != nil {
+	_, host, err := s.validReturnURL(r.Context(), flow.Return)
+	if err != nil {
 		s.refuseReturnURL(w, r, host, err)
 		return
 	}
@@ -533,6 +540,7 @@ func (s *Server) finishRouteSSO(w http.ResponseWriter, r *http.Request, p *ssoCo
 	}
 	s.setGateCookie(w, token)
 	s.endReplacedGateSession(r, token)
+	s.recordSecurity(r, core.SecuritySignIn, id.Email, "SSO, for "+host)
 	s.redirectWithCode(w, r, token, flow.Return, flow.GateNonce)
 }
 

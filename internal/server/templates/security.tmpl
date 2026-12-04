@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Security</h1>
+    <p class="muted">Who signed in, who was refused, and who changed what. Kept for {{.KeepDays}} days, up to {{.KeepEach}} events of each kind.</p>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Events to show">
+  {{range .Views}}<a href="/security{{if .Key}}?show={{.Key}}{{end}}"{{if eq .Key $.Show}} class="active" aria-current="page"{{end}}>{{.Label}}</a>
+  {{end}}
+</nav>
+
+<section class="panel">
+  {{if .Events}}
+  <div class="table-wrap">
+  <table class="table seclog">
+    <thead><tr><th>Time</th><th>Event</th><th>Account</th><th>Address</th><th>Details</th></tr></thead>
+    <tbody>
+      {{range .Events}}
+      <tr>
+        <td class="mono muted">{{fmtTime .At}}</td>
+        <td><span class="badge {{.Class}}">{{.Label}}</span></td>
+        <td>{{if .Account}}{{.Account}}{{else}}<span class="muted">—</span>{{end}}</td>
+        <td class="mono">{{if .Addr}}{{.Addr}}{{else}}<span class="muted">—</span>{{end}}</td>
+        <td>{{.Detail}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}
+  <p class="empty">{{if .Paged}}No older events.{{else}}Nothing recorded yet.{{end}}</p>
+  {{end}}
+  {{if or .Paged .Older}}
+  <p>{{if .Paged}}<a href="/security{{if .Show}}?show={{.Show}}{{end}}">Newest</a>{{end}}
+  {{if .Older}}<a href="/security?{{if .Show}}show={{.Show}}&amp;{{end}}before={{.Older}}">Older</a>{{end}}</p>
+  {{end}}
+</section>
+{{end}}

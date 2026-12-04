@@ -259,7 +259,9 @@ Each push over HTTPS is logged once, when it reaches the deploy: the account,
 the token's label and id, the client address, the app, and the commits. The
 token is never logged, nor its hash, the `Authorization` header or the username
 typed. A fetch or clone isn't logged. A refused request is logged at most once
-a minute per kind of refusal, with the client address.
+a minute per kind of refusal, with the client address. With
+`OUTHAUL_SECURITY_LOG=on` fetches, clones and refusals are recorded too; see
+[SECURITY-LOG.md](SECURITY-LOG.md).
 
 ## Plain HTTP
 

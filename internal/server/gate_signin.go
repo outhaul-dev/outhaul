@@ -608,6 +608,7 @@ func (s *Server) handleGateSignIn(w http.ResponseWriter, r *http.Request) {
 	user, err := s.checkPassword(r.Context(), r.PostFormValue("username"), r.PostFormValue("password"))
 	var locked *signInLockedError
 	if errors.As(err, &locked) {
+		s.recordPasswordRefused(r, r.PostFormValue("username"), "password, for "+host+"; the name is locked after repeated failures")
 		w.Header().Set("Retry-After", strconv.Itoa(locked.retryAfter()))
 		s.gateLoginPage(w, r, http.StatusTooManyRequests, host, rd, n, locked.Error())
 		return
@@ -617,11 +618,13 @@ func (s *Server) handleGateSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		s.recordPasswordRefused(r, r.PostFormValue("username"), "password, for "+host)
 		s.gateLoginPage(w, r, http.StatusUnauthorized, host, rd, n, "Invalid username or password.")
 		return
 	}
 	token, err := s.startPasswordGateSession(w, r, user)
 	if errors.Is(err, store.ErrPasswordChanged) {
+		s.recordPasswordRefused(r, r.PostFormValue("username"), "password, for "+host)
 		s.gateLoginPage(w, r, http.StatusUnauthorized, host, rd, n, "Invalid username or password.")
 		return
 	}
@@ -634,6 +637,7 @@ func (s *Server) handleGateSignIn(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.TouchUserSignIn(r.Context(), user.ID); err != nil {
 		log.Printf("gate: record sign-in for user %d: %v", user.ID, err)
 	}
+	s.recordSecurity(r, core.SecuritySignIn, user.Display(), "password, for "+host)
 	s.redirectWithCode(w, r, token, rd, n)
 }
 
