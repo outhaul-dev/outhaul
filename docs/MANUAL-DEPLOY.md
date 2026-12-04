@@ -75,7 +75,7 @@ nixpacks --version   # nixpacks 1.41.0
 ## 2. Build the binary
 
 Outhaul is built from source with the Go toolchain pinned in `go.mod`
-(currently **1.26.4** — check `toolchain`/`go` directives in
+(currently **1.26.11** — check `toolchain`/`go` directives in
 [`go.mod`](../go.mod) for the version to use).
 
 If the server has less than 2 GiB of RAM+swap, the build may be OOM-killed;
@@ -91,7 +91,7 @@ Download and verify Go, then build (substitute the version from `go.mod` and
 `amd64`/`arm64` for your architecture):
 
 ```sh
-GO_VER=1.26.4
+GO_VER=1.26.11
 ARCH=amd64   # or arm64
 cd "$(mktemp -d)"
 curl -fsSLO "https://dl.google.com/go/go${GO_VER}.linux-${ARCH}.tar.gz"
