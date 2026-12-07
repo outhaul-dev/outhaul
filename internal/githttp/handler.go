@@ -232,10 +232,20 @@ func (h *Handler) serve(c *gitCall, advertise bool) {
 	}
 	// A first push lands in the default project, where the bridge creates
 	// the app. Permission comes before the app's kind, so nobody learns which
-	// names exist in projects they aren't on.
-	projectID := core.DefaultProjectID
+	// names exist in projects they aren't on. A name no app has gets no app
+	// id, so a token limited to chosen apps can't create one.
+	projectID, appID := core.DefaultProjectID, int64(0)
 	if aerr == nil {
-		projectID = app.ProjectID
+		projectID, appID = app.ProjectID, app.ID
+	}
+	// The token's own limit comes first, and answers every name outside it
+	// alike, so a limited token learns nothing about which names exist.
+	if !tok.Allows(appID) {
+		h.recordUse(c, core.SecurityGitDenied, owner, tok, "may not use "+c.name+": the token is limited to "+tok.Text())
+		h.refuse(c, http.StatusForbidden, "scope",
+			fmt.Sprintf("refused push token %d: it is limited to other apps, not %s", tok.ID, c.name),
+			"outhaul: this push token is limited to other apps, so it can't use '"+c.name+"'")
+		return
 	}
 	allowed, err := pushauth.Allowed(ctx, h.o.Store, tok.UserID, projectID)
 	if err != nil {

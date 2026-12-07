@@ -63,9 +63,9 @@ var recordedChanges = map[string]describeChange{
 	"POST /users/{id}/delete": aboutUser("account %s removed"),
 
 	"POST /users/{id}/push-tokens/{tokenID}/delete": removedPushToken("tokenID"),
-	"POST /account/push-tokens":                     aboutForm("label", "push token %q created"),
+	"POST /account/push-tokens":                     addedPushCredential("push token %q created"),
 	"POST /account/push-tokens/{id}/delete":         removedPushToken("id"),
-	"POST /account/push-keys":                       aboutForm("label", "push key %q added"),
+	"POST /account/push-keys":                       addedPushCredential("push key %q added"),
 	"POST /account/push-keys/{id}/delete":           removedPushKey,
 	"POST /account/password":                        always("own password changed"),
 

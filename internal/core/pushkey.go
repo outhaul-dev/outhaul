@@ -7,8 +7,10 @@ import "time"
 const SourcePush = "push"
 
 // PushKey is an account's SSH public key, authorized to push to the
-// push-source apps that account can deploy. Keys are matched on Fingerprint at SSH auth time.
+// push-source apps that account can deploy, or only to the apps of its
+// PushScope. Keys are matched on Fingerprint at SSH auth time.
 type PushKey struct {
+	PushScope
 	ID          int64
 	UserID      int64  // owning account; 0 means no owner
 	Label       string // human name, e.g. "james-laptop"

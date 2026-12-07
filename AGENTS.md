@@ -360,6 +360,19 @@ fixed in five batches. All five are on `main`.
   Outhaul believes `X-Forwarded-For` only from its own Traefik, and only
   `githttp` reads it. A request on any host but the public URL's, or known to
   be plain HTTP, is never asked for a token. See `docs/GIT-HTTP.md`.
+- **Limited push keys and tokens.** A push key or push token can be limited to
+  chosen apps when it is made (`core.PushScope`, migration 0035). The limit only
+  narrows: both transports check it (`PushScope.Allows`) and then the owner's
+  role (`pushauth.Allowed`), in that order, so every name outside the limit gets
+  one answer and a limited credential learns nothing about which names exist.
+  `scoped` is its own column: a credential whose apps are all deleted works on
+  no app, never on every app. The apps are kept by id, so a new app with an old
+  name inherits nothing. A limited credential can't create an app by a first
+  push. The limit is fixed when the credential is made, and the form offers only
+  push apps its owner may push to (`pushScopeChoices`); a refused choice gets
+  the same answer whatever was wrong with it. Credentials made before this keep
+  working on every app, so there is no setting. It limits the credential, not
+  the person, who can still make one for every app.
 
 - **Themes.** The theme is per browser: the `outhaul_theme` cookie (`light` or
   `dark`, one year, `Path=/`, `SameSite=Lax`, not `HttpOnly`, `Secure` on

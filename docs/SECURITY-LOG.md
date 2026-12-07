@@ -18,11 +18,11 @@ event is also one line in Outhaul's own log.
 | Sign-in refused | `sign_in_failed` | A wrong password, a name locked by `OUTHAUL_SIGNIN_BACKOFF`, or an SSO sign-in that was refused |
 | Git | `git` | A push key or push token was used to push, fetch or clone |
 | Git refused | `git_refused` | An SSH connection with no known push key, or a push token that isn't valid or has expired |
-| Git not allowed | `git_denied` | A valid key or token whose owner may not use that app, or whose last SSO sign-in is too old |
+| Git not allowed | `git_denied` | A valid key or token whose owner may not use that app, whose last SSO sign-in is too old, or that is limited to other apps |
 | Change | `change` | Someone changed who can get in, what they may do or what is open to the internet, or removed something for good |
 
 Changes are: accounts, roles, password resets and changes; project members; push
-keys and tokens; domains added, moved or removed, and sign-in turned on or off
+keys and tokens, with the apps a new one is limited to; domains added, moved or removed, and sign-in turned on or off
 for one; previews of forks; webhook secrets; SSO, the tunnel, the SSH address,
 git sources and backup destinations; updates; apps, projects, databases and
 volumes removed, and restores. A request that changed nothing isn't recorded.

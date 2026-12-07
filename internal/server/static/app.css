@@ -544,6 +544,12 @@ dialog.modal::backdrop { background: var(--backdrop); }
 .secret-reveal { margin: 0.25rem 0 0.5rem; }
 .secret-reveal summary { cursor: pointer; color: var(--link); font-size: 0.9em; }
 
+/* The apps a push key or push token can be limited to: closed until asked
+   for, so the form reads as before for anyone who doesn't want a limit. */
+.scope-pick summary { cursor: pointer; color: var(--link); font-size: 0.9em; }
+.scope-pick p { margin: 8px 0 4px; }
+.scope-apps { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
 /* Sign-in branding */
 .brand-logo { display: block; max-height: 64px; max-width: 220px; }
 .authmsg { text-align: center; color: var(--text-secondary); margin: -10px 0 22px; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }

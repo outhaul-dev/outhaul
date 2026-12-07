@@ -39,18 +39,27 @@ type Keyring interface {
 // errPushDenied means the key's owner may not change the project.
 var errPushDenied = errors.New("push denied")
 
-// authorize decides whether the owner of the key with fingerprint fp may push
-// to a repo in the project. It agrees with the web guard: a system admin may
-// use every project; anyone else needs project member or above and a place on
-// the project. The role is read now, so a demotion applies to the next push.
+// errKeyLimited means the key is limited to other apps.
+var errKeyLimited = errors.New("push key limited to other apps")
+
+// authorize decides whether the key with fingerprint fp may be used on a repo:
+// appID is its app's, or 0 for a name no app has yet, and projectID the project
+// it is or would be in. It agrees with the web guard: a system admin may use
+// every project; anyone else needs project member or above and a place on the
+// project. The role is read now, so a demotion applies to the next push.
 // A store failure is returned as is, and the push is refused.
-func (s *Server) authorize(ctx context.Context, fp string, projectID int64) error {
+func (s *Server) authorize(ctx context.Context, fp string, projectID, appID int64) error {
 	pk, ok, err := s.keyring.FindPushKeyByFingerprint(ctx, fp)
 	if err != nil {
 		return err
 	}
 	if !ok || pk.UserID == 0 {
 		return errPushDenied
+	}
+	// The key's own limit comes first, and answers every name outside it
+	// alike, so a limited key learns nothing about which names exist.
+	if !pk.Allows(appID) {
+		return errKeyLimited
 	}
 	ok, err = pushauth.Allowed(ctx, s.keyring, pk.UserID, projectID)
 	if err != nil {
@@ -135,17 +144,28 @@ func (s *Server) connConfig() (cfg *ssh.ServerConfig, refused func() string) {
 // recordUse records what the owner of the key with fingerprint fp did, or
 // wasn't allowed to do.
 func (s *Server) recordUse(ctx context.Context, kind, fp string, addr netip.Addr, what string) {
+	s.record(ctx, kind, fp, addr, func(core.PushKey) string { return what })
+}
+
+// recordLimited records a use the key's own limit refused, and that limit.
+func (s *Server) recordLimited(ctx context.Context, fp string, addr netip.Addr, repo string) {
+	s.record(ctx, core.SecurityGitDenied, fp, addr, func(pk core.PushKey) string {
+		return "may not use " + repo + ": the key is limited to " + pk.Text()
+	})
+}
+
+func (s *Server) record(ctx context.Context, kind, fp string, addr netip.Addr, what func(core.PushKey) string) {
 	if s.security == nil {
 		return
 	}
-	var account, label string
-	if pk, ok, err := s.keyring.FindPushKeyByFingerprint(ctx, fp); err == nil && ok {
-		label = pk.Label
+	var account string
+	pk, ok, err := s.keyring.FindPushKeyByFingerprint(ctx, fp)
+	if err == nil && ok {
 		if u, err := s.keyring.GetUser(ctx, pk.UserID); err == nil {
 			account = u.Display()
 		}
 	}
-	s.security.Record(ctx, kind, account, addr, fmt.Sprintf("SSH, push key %q: %s", label, what))
+	s.security.Record(ctx, kind, account, addr, fmt.Sprintf("SSH, push key %q: %s", pk.Label, what(pk)))
 }
 
 // peerAddr is the address at the other end of a connection.
@@ -324,19 +344,24 @@ func (s *Server) runGit(ctx context.Context, ch ssh.Channel, command, fp string,
 		return 1
 	}
 	// A cold push lands in the default project, where githook creates the app.
-	projectID := core.DefaultProjectID
+	// It has no app id, so a key limited to chosen apps can't make one.
+	projectID, appID := core.DefaultProjectID, int64(0)
 	if aerr == nil {
-		projectID = app.ProjectID
+		projectID, appID = app.ProjectID, app.ID
 	}
 	// Permission comes first, so nobody learns which app names exist.
-	if err := s.authorize(ctx, fp, projectID); err != nil {
-		if !errors.Is(err, errPushDenied) {
-			log.Printf("gitssh: authorize %s for %s: %v", fp, repo, err)
-			fmt.Fprintf(ch.Stderr(), "outhaul: could not check permission for '%s'\n", repo)
-			return 1
-		}
+	switch err := s.authorize(ctx, fp, projectID, appID); {
+	case errors.Is(err, errKeyLimited):
+		s.recordLimited(ctx, fp, addr, repo)
+		fmt.Fprintf(ch.Stderr(), "outhaul: this push key is limited to other apps, so it can't use '%s'\n", repo)
+		return 1
+	case errors.Is(err, errPushDenied):
 		s.recordUse(ctx, core.SecurityGitDenied, fp, addr, "may not use "+repo)
 		fmt.Fprintf(ch.Stderr(), "outhaul: you don't have permission to use '%s'\n", repo)
+		return 1
+	case err != nil:
+		log.Printf("gitssh: authorize %s for %s: %v", fp, repo, err)
+		fmt.Fprintf(ch.Stderr(), "outhaul: could not check permission for '%s'\n", repo)
 		return 1
 	}
 	if aerr == nil && app.Source != core.SourcePush {

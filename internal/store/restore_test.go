@@ -190,7 +190,7 @@ func TestAppliedMigrationsAndStateCounts(t *testing.T) {
 		t.Fatalf("StateCounts = %d, %d, %d, %v", accounts, apps, databases, err)
 	}
 	applied, err := s.AppliedMigrations(ctx)
-	if err != nil || len(applied) == 0 || applied[len(applied)-1] != "migrations/0034_security_events.sql" {
+	if err != nil || len(applied) == 0 || applied[len(applied)-1] != "migrations/0035_push_scopes.sql" {
 		t.Fatalf("AppliedMigrations = %v, %v", applied, err)
 	}
 }

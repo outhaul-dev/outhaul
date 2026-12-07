@@ -71,6 +71,33 @@ characters) and a number of days. The form starts at
   used once per account.
 - **The table shows each token's last use**: the time, and the address the
   request came from. See [Behind a CDN](#behind-a-cdn) for that address.
+- **A token can be limited to chosen apps.** See the next section.
+
+## Limiting a token or a push key to apps
+
+A token works on every app its owner can push to, unless you limit it. Open
+"Limit to chosen apps" on the form and tick the apps: the token then pushes to
+and fetches from those apps only. A token for one app's CI job is then of no use
+on any other app if it leaks. The form for a push key has the same choice, and
+the limit works the same over SSH.
+
+- **A limit only narrows.** The owner's role is still checked at every request,
+  so a limited token stops working on an app when its owner loses that app's
+  project. The form offers only push apps you can push to.
+- **It is set when the token is made.** To change the apps, make a new token and
+  revoke the old one.
+- **A limited token can't create an app.** A first push to a name no app has is
+  refused; use a token for every app, or create the app first.
+- **Deleting its apps leaves it working on nothing.** It never falls back to
+  every app. The table then shows "no app".
+- **The apps are kept by id.** Deleting an app and making another with the same
+  name doesn't bring the old tokens back.
+- **Every other name gets one answer**, `this push token is limited to other
+  apps`, whether that name is another of your apps, an app in a project you
+  aren't on, or no app at all.
+- **It limits the token, not the person.** Its owner can still make a token for
+  every app. The Users page shows a system admin what each token is limited to.
+- Tokens and keys made before this existed keep working on every app.
 
 ## Pushing
 
@@ -164,6 +191,7 @@ as a `remote:` line. `<url>` is `OUTHAUL_PUBLIC_URL`.
 | 401 | `outhaul: that push token expired on <date>. Create a new one at <url>/account` | Make a new token |
 | 429 | `outhaul: too many failed sign-ins from your address. Try again in <wait>.` | See [Failed attempts](#failed-attempts) |
 | 403 | `outhaul: your last SSO sign-in to Outhaul was more than <age> ago. Sign in at <url>/login, then push again.` | See [SSO accounts](#sso-accounts) |
+| 403 | `outhaul: this push token is limited to other apps, so it can't use '<app>'` | The token was made for chosen apps and this isn't one. Use a token made for this app. See [Limiting a token or a push key to apps](#limiting-a-token-or-a-push-key-to-apps) |
 | 403 | `outhaul: you don't have permission to use '<app>'` | Your role can't change that app's project. The same rule as SSH |
 | 404 | `outhaul: app '<app>' is not push-deployable` | The app takes its code from somewhere else |
 | 404 | `outhaul: there is no app called '<app>'` | A fetch or clone of a name with no app |
@@ -305,7 +333,8 @@ See [docs/BEHIND-A-PROXY.md](BEHIND-A-PROXY.md) for the rest of the setup.
 
 The same: the role check (a system admin may use every project; anyone else
 needs project member or above on the app's project), made at each request and
-before anything is created; the same hook and deploy; the same first push, with
+before anything is created; the limit to chosen apps, checked before the role;
+the same hook and deploy; the same first push, with
 the same default project and domain; and the repository's hook is rewritten on
 every push request, as an SSH push does.
 

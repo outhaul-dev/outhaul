@@ -20,8 +20,10 @@ const MaxPushTokensPerUser = 25
 const PushTokenKeepExpired = 30 * 24 * time.Hour
 
 // PushToken is a credential for git over HTTPS. Only its SHA-256 is stored, so
-// the value is never part of this type.
+// the value is never part of this type. It works on every app its owner may
+// use, or only on the apps of its PushScope.
 type PushToken struct {
+	PushScope
 	ID, UserID           int64
 	Label                string
 	CreatedAt, ExpiresAt time.Time

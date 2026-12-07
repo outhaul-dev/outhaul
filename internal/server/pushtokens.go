@@ -96,10 +96,22 @@ func (s *Server) handleAddPushToken(w http.ResponseWriter, r *http.Request) {
 		s.renderAccount(w, r, http.StatusBadRequest, fmt.Sprintf("Expires in must be a whole number of days from 1 to %d.", s.gitHTTP.MaxDays))
 		return
 	}
+	scope, ok, err := s.pushScopeForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		s.renderAccount(w, r, http.StatusBadRequest, pushScopeRefusal)
+		return
+	}
 	me, _ := userFrom(r)
 	now := time.Now()
-	raw, _, err := s.store.CreatePushToken(r.Context(), me.ID, label, now, now.AddDate(0, 0, days))
+	raw, _, err := s.store.CreatePushToken(r.Context(), me.ID, label, now, now.AddDate(0, 0, days), scopeIDs(scope)...)
 	switch {
+	case errors.Is(err, store.ErrPushScopeApp): // deleted since the form was shown
+		s.renderAccount(w, r, http.StatusBadRequest, pushScopeRefusal)
+		return
 	case errors.Is(err, store.ErrPushTokenLabel):
 		s.renderAccount(w, r, http.StatusBadRequest, pushTokenLabelRefusal)
 		return

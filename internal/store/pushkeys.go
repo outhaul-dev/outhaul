@@ -8,16 +8,23 @@ import (
 	"github.com/outhaul-dev/outhaul/internal/core"
 )
 
-const pushKeyCols = `id, label, fingerprint, public_key, created_at, last_used_at, user_id`
+const pushKeyCols = `id, label, fingerprint, public_key, created_at, last_used_at, user_id, scoped`
 
 // AddPushKey inserts a push key and returns it with ID and CreatedAt set. A
-// duplicate fingerprint violates UNIQUE and returns an error.
+// duplicate fingerprint violates UNIQUE and returns an error. A key given
+// Apps is limited to them; one of them that doesn't exist is ErrPushScopeApp.
 func (s *Store) AddPushKey(ctx context.Context, pk core.PushKey) (core.PushKey, error) {
 	pk.CreatedAt = time.Now().UTC()
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO push_keys (label, fingerprint, public_key, created_at, last_used_at, user_id)
-		 VALUES (?, ?, ?, ?, NULL, ?)`,
-		pk.Label, pk.Fingerprint, pk.PublicKey, fmtTime(pk.CreatedAt), nullID(pk.UserID))
+	pk.Scoped = len(pk.Apps) > 0
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return core.PushKey{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO push_keys (label, fingerprint, public_key, created_at, last_used_at, user_id, scoped)
+		 VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+		pk.Label, pk.Fingerprint, pk.PublicKey, fmtTime(pk.CreatedAt), nullID(pk.UserID), pk.Scoped)
 	if err != nil {
 		return core.PushKey{}, err
 	}
@@ -25,12 +32,19 @@ func (s *Store) AddPushKey(ctx context.Context, pk core.PushKey) (core.PushKey, 
 	if err != nil {
 		return core.PushKey{}, err
 	}
+	if pk.Apps, err = pushKeyScopes.save(ctx, tx, id, scopedAppIDs(pk.Apps)); err != nil {
+		return core.PushKey{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return core.PushKey{}, err
+	}
 	pk.ID = id
 	pk.LastUsedAt = nil
 	return pk, nil
 }
 
-// ListPushKeysForUser returns one account's keys, newest first.
+// ListPushKeysForUser returns one account's keys, newest first, each with the
+// apps it is limited to.
 func (s *Store) ListPushKeysForUser(ctx context.Context, userID int64) ([]core.PushKey, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+pushKeyCols+` FROM push_keys WHERE user_id = ? ORDER BY created_at DESC, id DESC`, userID)
@@ -46,11 +60,23 @@ func (s *Store) ListPushKeysForUser(ctx context.Context, userID int64) ([]core.P
 		}
 		out = append(out, pk)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // the store has one connection, and the scopes need it
+	apps, err := pushKeyScopes.load(ctx, s.db, `WHERE s.key_id IN (SELECT id FROM push_keys WHERE user_id = ?)`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Apps = apps[out[i].ID]
+	}
+	return out, nil
 }
 
-// FindPushKeyByFingerprint looks up a single key by its SHA256 fingerprint.
-// The bool is false (with a nil error) when no key matches.
+// FindPushKeyByFingerprint looks up a single key by its SHA256 fingerprint,
+// with the apps it is limited to. The bool is false (with a nil error) when no
+// key matches.
 func (s *Store) FindPushKeyByFingerprint(ctx context.Context, fingerprint string) (core.PushKey, bool, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT `+pushKeyCols+` FROM push_keys WHERE fingerprint = ?`, fingerprint)
@@ -59,6 +85,9 @@ func (s *Store) FindPushKeyByFingerprint(ctx context.Context, fingerprint string
 		return core.PushKey{}, false, nil
 	}
 	if err != nil {
+		return core.PushKey{}, false, err
+	}
+	if pk.Apps, err = pushKeyScopes.one(ctx, s.db, pk.ID); err != nil {
 		return core.PushKey{}, false, err
 	}
 	return pk, true, nil
@@ -87,7 +116,7 @@ func scanPushKey(row scanner) (core.PushKey, error) {
 	var created string
 	var lastUsed sql.NullString
 	var owner sql.NullInt64
-	if err := row.Scan(&pk.ID, &pk.Label, &pk.Fingerprint, &pk.PublicKey, &created, &lastUsed, &owner); err != nil {
+	if err := row.Scan(&pk.ID, &pk.Label, &pk.Fingerprint, &pk.PublicKey, &created, &lastUsed, &owner, &pk.Scoped); err != nil {
 		return core.PushKey{}, err
 	}
 	pk.UserID = owner.Int64
