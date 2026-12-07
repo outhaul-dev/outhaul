@@ -20,12 +20,13 @@
   <p class="muted env-note">SSH public keys that are yours and allowed to <code>git push</code> to deploy. Add your laptop or CI key, then push to a push-to-deploy app's <code>ssh://git@…</code> remote.{{if .GitHTTPRemoteBase}} Over HTTPS, a push token below signs <code>git</code> in to <code>{{.GitHTTPRemoteBase}}/git/&lt;app&gt;.git</code> instead.{{end}}</p>
   {{if .PushKeys}}
   <table class="table">
-    <thead><tr><th>Label</th><th>Fingerprint</th><th>Added</th><th>Last used</th><th></th></tr></thead>
+    <thead><tr><th>Label</th><th>Fingerprint</th><th>Apps</th><th>Added</th><th>Last used</th><th></th></tr></thead>
     <tbody>
       {{range .PushKeys}}
       <tr>
         <td>{{.Label}}</td>
         <td class="mono muted truncate">{{.Fingerprint}}</td>
+        {{template "scopecell" .}}
         <td class="muted">{{.CreatedAt.Format "2006-01-02"}}</td>
         <td class="muted">{{if .LastUsedAt}}{{.LastUsedAt.Format "2006-01-02"}}{{else}}—{{end}}</td>
         <td class="row-actions">
@@ -41,6 +42,7 @@
   <form method="post" action="/account/push-keys" class="grid-form env-add">
     <label class="field"><span>Label</span><input type="text" name="label" placeholder="james-laptop" required></label>
     <label class="field"><span>Public key</span><input type="text" name="public_key" placeholder="ssh-ed25519 AAAA… you@host" required></label>
+    {{template "scopepick" .KeyApps}}
     <button type="submit" class="btn btn-primary">Add key</button>
   </form>
 </section>
@@ -58,11 +60,12 @@
   {{if .SSOTokensUntil}}<p class="muted">Your tokens work until {{fmtTime .SSOTokensUntil}}. Sign in with SSO again to move that on.</p>{{end}}
   {{if .PushTokens}}
   <table class="table">
-    <thead><tr><th>Label</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
+    <thead><tr><th>Label</th><th>Apps</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
     <tbody>
       {{range .PushTokens}}
       <tr>
         <td>{{.Label}}</td>
+        {{template "scopecell" .}}
         <td class="muted">{{.CreatedAt.Format "2006-01-02"}}</td>
         <td class="muted">{{if .Expired}}expired{{else}}{{.Ends.Format "2006-01-02"}}{{end}}</td>
         <td class="muted">{{if .LastUsedAt}}{{fmtTimePtr .LastUsedAt}}{{if .LastUsedIP}} from {{.LastUsedIP}}{{end}}{{else}}never{{end}}</td>
@@ -79,6 +82,7 @@
   <form method="post" action="/account/push-tokens" class="grid-form env-add">
     <label class="field"><span>Label</span><input type="text" name="label" placeholder="ci" maxlength="64" required></label>
     <label class="field"><span>Expires in <em>(days, at most {{.TokenMaxDays}})</em></span><input type="number" name="days" min="1" max="{{.TokenMaxDays}}" value="{{.TokenDefaultDays}}" required></label>
+    {{template "scopepick" .TokenApps}}
     <button type="submit" class="btn btn-primary">Create token</button>
   </form>
 </section>

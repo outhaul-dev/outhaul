@@ -76,7 +76,7 @@ func TestAuthorize(t *testing.T) {
 				}
 			}
 			fp := keyFor(t, st, u.ID)
-			if err := srv.authorize(ctx, fp, p.ID); !errors.Is(err, c.want) {
+			if err := srv.authorize(ctx, fp, p.ID, 0); !errors.Is(err, c.want) {
 				t.Fatalf("authorize = %v; want %v", err, c.want)
 			}
 		})
@@ -84,12 +84,12 @@ func TestAuthorize(t *testing.T) {
 
 	t.Run("key with no owner", func(t *testing.T) {
 		fp := keyFor(t, st, 0)
-		if err := srv.authorize(ctx, fp, p.ID); !errors.Is(err, errPushDenied) {
+		if err := srv.authorize(ctx, fp, p.ID, 0); !errors.Is(err, errPushDenied) {
 			t.Fatalf("authorize = %v; want errPushDenied", err)
 		}
 	})
 	t.Run("unknown key", func(t *testing.T) {
-		if err := srv.authorize(ctx, "SHA256:nope", p.ID); !errors.Is(err, errPushDenied) {
+		if err := srv.authorize(ctx, "SHA256:nope", p.ID, 0); !errors.Is(err, errPushDenied) {
 			t.Fatalf("authorize = %v; want errPushDenied", err)
 		}
 	})
@@ -97,7 +97,7 @@ func TestAuthorize(t *testing.T) {
 		u := newUser(t, st, core.RoleSystemAdmin)
 		fp := keyFor(t, st, u.ID)
 		srv2 := &Server{keyring: failingKeyring{srv.keyring}}
-		err := srv2.authorize(ctx, fp, p.ID)
+		err := srv2.authorize(ctx, fp, p.ID, 0)
 		if err == nil || errors.Is(err, errPushDenied) {
 			t.Fatalf("authorize = %v; want a plain store error", err)
 		}

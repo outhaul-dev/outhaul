@@ -18,14 +18,15 @@ var (
 	ErrPushTokenLimit      = errors.New("push token: account has 25 tokens")
 )
 
-const pushTokenCols = `id, user_id, label, created_at, expires_at, last_used_at, last_used_ip`
+const pushTokenCols = `id, user_id, label, created_at, expires_at, last_used_at, last_used_ip, scoped`
 
 // pushTokenTouchEvery is the least gap between two recorded uses from one address.
 const pushTokenTouchEvery = time.Minute
 
 // CreatePushToken makes a token for the account and returns it once. Only
-// its SHA-256 is stored.
-func (s *Store) CreatePushToken(ctx context.Context, userID int64, label string, now, expires time.Time) (raw string, t core.PushToken, err error) {
+// its SHA-256 is stored. Given the ids of apps, the token is limited to them;
+// one that doesn't exist is ErrPushScopeApp.
+func (s *Store) CreatePushToken(ctx context.Context, userID int64, label string, now, expires time.Time, apps ...int64) (raw string, t core.PushToken, err error) {
 	label, ok := core.CleanPushTokenLabel(label)
 	if !ok {
 		return "", core.PushToken{}, ErrPushTokenLabel
@@ -57,9 +58,10 @@ func (s *Store) CreatePushToken(ctx context.Context, userID int64, label string,
 	if taken {
 		return "", core.PushToken{}, ErrPushTokenLabelTaken
 	}
+	scope := core.PushScope{Scoped: len(apps) > 0}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO push_tokens (user_id, label, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
-		userID, label, hashToken(raw), fmtTime(now), fmtTime(expires))
+		`INSERT INTO push_tokens (user_id, label, token_hash, created_at, expires_at, scoped) VALUES (?, ?, ?, ?, ?, ?)`,
+		userID, label, hashToken(raw), fmtTime(now), fmtTime(expires), scope.Scoped)
 	if err != nil {
 		return "", core.PushToken{}, err
 	}
@@ -67,11 +69,15 @@ func (s *Store) CreatePushToken(ctx context.Context, userID int64, label string,
 	if err != nil {
 		return "", core.PushToken{}, err
 	}
+	if scope.Apps, err = pushTokenScopes.save(ctx, tx, id, apps); err != nil {
+		return "", core.PushToken{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return "", core.PushToken{}, err
 	}
 	return raw, core.PushToken{
-		ID: id, UserID: userID, Label: label,
+		PushScope: scope,
+		ID:        id, UserID: userID, Label: label,
 		CreatedAt: now.UTC(), ExpiresAt: expires.UTC(),
 	}, nil
 }
@@ -106,14 +112,23 @@ func (s *Store) FindPushToken(ctx context.Context, raw string) (core.PushToken, 
 	return t, true, nil
 }
 
-// GetPushToken returns sql.ErrNoRows when the row is gone.
+// GetPushToken returns the token with the apps it is limited to, or
+// sql.ErrNoRows when the row is gone.
 func (s *Store) GetPushToken(ctx context.Context, id int64) (core.PushToken, error) {
-	return scanPushToken(s.db.QueryRowContext(ctx,
+	t, err := scanPushToken(s.db.QueryRowContext(ctx,
 		`SELECT `+pushTokenCols+` FROM push_tokens WHERE id = ?`, id))
+	if err != nil {
+		return core.PushToken{}, err
+	}
+	if t.Apps, err = pushTokenScopes.one(ctx, s.db, id); err != nil {
+		return core.PushToken{}, err
+	}
+	return t, nil
 }
 
-// ListPushTokensForUser returns one account's tokens, newest first, after
-// deleting those expired for longer than core.PushTokenKeepExpired.
+// ListPushTokensForUser returns one account's tokens, newest first, each with
+// the apps it is limited to, after deleting those expired for longer than
+// core.PushTokenKeepExpired.
 func (s *Store) ListPushTokensForUser(ctx context.Context, userID int64, now time.Time) ([]core.PushToken, error) {
 	if err := prunePushTokens(ctx, s.db, now); err != nil {
 		return nil, err
@@ -132,17 +147,28 @@ func (s *Store) ListPushTokensForUser(ctx context.Context, userID int64, now tim
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // the store has one connection, and the scopes need it
+	apps, err := pushTokenScopes.load(ctx, s.db, `WHERE s.token_id IN (SELECT id FROM push_tokens WHERE user_id = ?)`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Apps = apps[out[i].ID]
+	}
+	return out, nil
 }
 
 // ListPushTokens returns every account's tokens with the owner's display
-// name, newest first, after the same pruning.
+// name and the apps each is limited to, newest first, after the same pruning.
 func (s *Store) ListPushTokens(ctx context.Context, now time.Time) ([]core.PushTokenRow, error) {
 	if err := prunePushTokens(ctx, s.db, now); err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT t.id, t.user_id, t.label, t.created_at, t.expires_at, t.last_used_at, t.last_used_ip,
+		`SELECT t.id, t.user_id, t.label, t.created_at, t.expires_at, t.last_used_at, t.last_used_ip, t.scoped,
 		        u.username, u.sign_in, u.email
 		 FROM push_tokens t JOIN users u ON u.id = t.user_id
 		 ORDER BY t.created_at DESC, t.id DESC`)
@@ -156,7 +182,7 @@ func (s *Store) ListPushTokens(ctx context.Context, now time.Time) ([]core.PushT
 		var created, expires string
 		var lastUsed sql.NullString
 		var u core.User
-		if err := rows.Scan(&r.ID, &r.UserID, &r.Label, &created, &expires, &lastUsed, &r.LastUsedIP,
+		if err := rows.Scan(&r.ID, &r.UserID, &r.Label, &created, &expires, &lastUsed, &r.LastUsedIP, &r.Scoped,
 			&u.Username, &u.SignIn, &u.Email); err != nil {
 			return nil, err
 		}
@@ -166,7 +192,18 @@ func (s *Store) ListPushTokens(ctx context.Context, now time.Time) ([]core.PushT
 		r.Owner = u.Display()
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close() // the store has one connection, and the scopes need it
+	apps, err := pushTokenScopes.load(ctx, s.db, "")
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Apps = apps[out[i].ID]
+	}
+	return out, nil
 }
 
 // DeletePushTokenForUser deletes nothing when the id is another account's.
@@ -238,7 +275,7 @@ func scanPushToken(row scanner) (core.PushToken, error) {
 	var t core.PushToken
 	var created, expires string
 	var lastUsed sql.NullString
-	if err := row.Scan(&t.ID, &t.UserID, &t.Label, &created, &expires, &lastUsed, &t.LastUsedIP); err != nil {
+	if err := row.Scan(&t.ID, &t.UserID, &t.Label, &created, &expires, &lastUsed, &t.LastUsedIP, &t.Scoped); err != nil {
 		return core.PushToken{}, err
 	}
 	if err := fillPushToken(&t, created, expires, lastUsed); err != nil {

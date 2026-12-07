@@ -64,12 +64,13 @@
   <p class="muted env-note">Credentials for <code>git push</code> over HTTPS. Their values are never shown here. Revoke one to stop it working at once.</p>
   {{if .PushTokens}}
   <table class="table">
-    <thead><tr><th>Owner</th><th>Label</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
+    <thead><tr><th>Owner</th><th>Label</th><th>Apps</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
     <tbody>
       {{range .PushTokens}}
       <tr>
         <td>{{.Owner}}</td>
         <td>{{.Label}}</td>
+        {{template "scopecell" .}}
         <td class="muted">{{.CreatedAt.Format "2006-01-02"}}</td>
         <td class="muted">{{if .Expired}}expired{{else}}{{.Ends.Format "2006-01-02"}}{{end}}</td>
         <td class="muted">{{if .LastUsedAt}}{{fmtTimePtr .LastUsedAt}}{{if .LastUsedIP}} from {{.LastUsedIP}}{{end}}{{else}}never{{end}}</td>

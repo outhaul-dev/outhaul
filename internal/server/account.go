@@ -49,7 +49,26 @@ func (s *Server) renderAccountWith(w http.ResponseWriter, r *http.Request, statu
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	data := map[string]any{"Title": "Account", "Active": "account", "PushKeys": keys}
+	choices, err := s.pushScopeChoices(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	// A refused form comes back with its apps still ticked: a second try with
+	// the ticks forgotten would make a key or token for every app.
+	var keyTicks, tokenTicks []string
+	if errMsg != "" && r.Method == http.MethodPost {
+		switch r.URL.Path {
+		case "/account/push-keys":
+			keyTicks = pickedApps(r)
+		case "/account/push-tokens":
+			tokenTicks = pickedApps(r)
+		}
+	}
+	data := map[string]any{
+		"Title": "Account", "Active": "account", "PushKeys": keys,
+		"KeyApps": newScopePick(choices, keyTicks), "TokenApps": newScopePick(choices, tokenTicks),
+	}
 	if r.URL.Query().Get("ok") != "" {
 		data["Notice"] = "Password updated."
 	}
@@ -135,14 +154,29 @@ func (s *Server) handleAddPushKey(w http.ResponseWriter, r *http.Request) {
 		s.renderAccount(w, r, http.StatusBadRequest, "That does not look like a valid SSH public key.")
 		return
 	}
+	scope, ok, err := s.pushScopeForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		s.renderAccount(w, r, http.StatusBadRequest, pushScopeRefusal)
+		return
+	}
 	fp := ssh.FingerprintSHA256(pub)
 	me, _ := userFrom(r)
-	if _, err := s.store.AddPushKey(r.Context(), core.PushKey{
+	_, err = s.store.AddPushKey(r.Context(), core.PushKey{
+		PushScope:   scope,
 		UserID:      me.ID,
 		Label:       label,
 		Fingerprint: fp,
 		PublicKey:   strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))),
-	}); err != nil {
+	})
+	if errors.Is(err, store.ErrPushScopeApp) { // deleted since the form was shown
+		s.renderAccount(w, r, http.StatusBadRequest, pushScopeRefusal)
+		return
+	}
+	if err != nil {
 		s.renderAccount(w, r, http.StatusBadRequest, "Could not add key (is it already registered?).")
 		return
 	}
