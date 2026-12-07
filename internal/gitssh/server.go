@@ -150,7 +150,13 @@ func (s *Server) recordUse(ctx context.Context, kind, fp string, addr netip.Addr
 // recordLimited records a use the key's own limit refused, and that limit.
 func (s *Server) recordLimited(ctx context.Context, fp string, addr netip.Addr, repo string) {
 	s.record(ctx, core.SecurityGitDenied, fp, addr, func(pk core.PushKey) string {
-		return "may not use " + repo + ": the key is limited to " + pk.Text()
+		// The key is read again for the log. One removed since has no scope
+		// to name, and must not read as "every app".
+		limit := "other apps"
+		if pk.Scoped {
+			limit = pk.Text()
+		}
+		return "may not use " + repo + ": the key is limited to " + limit
 	})
 }
 

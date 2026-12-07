@@ -54,7 +54,21 @@ func (s *Server) renderAccountWith(w http.ResponseWriter, r *http.Request, statu
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	data := map[string]any{"Title": "Account", "Active": "account", "PushKeys": keys, "PushApps": choices}
+	// A refused form comes back with its apps still ticked: a second try with
+	// the ticks forgotten would make a key or token for every app.
+	var keyTicks, tokenTicks []string
+	if errMsg != "" && r.Method == http.MethodPost {
+		switch r.URL.Path {
+		case "/account/push-keys":
+			keyTicks = pickedApps(r)
+		case "/account/push-tokens":
+			tokenTicks = pickedApps(r)
+		}
+	}
+	data := map[string]any{
+		"Title": "Account", "Active": "account", "PushKeys": keys,
+		"KeyApps": newScopePick(choices, keyTicks), "TokenApps": newScopePick(choices, tokenTicks),
+	}
 	if r.URL.Query().Get("ok") != "" {
 		data["Notice"] = "Password updated."
 	}

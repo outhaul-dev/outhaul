@@ -3,6 +3,7 @@ package gitssh
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,5 +150,17 @@ func TestALimitedKeyOverSSH(t *testing.T) {
 	}
 	if denied != 4 {
 		t.Errorf("%d refusals recorded, want 4", denied)
+	}
+}
+
+// A key removed between the refusal and the log line must not be recorded as
+// limited to every app.
+func TestALimitedRefusalOfAKeyRemovedSince(t *testing.T) {
+	srv, st, _ := testServer(t, func(s *Server, st *store.Store) { s.SetSecurityLog(seclog.New(st, time.Now)) })
+	srv.recordLimited(context.Background(), "SHA256:removed", netip.MustParseAddr("203.0.113.9"), "web")
+	e := waitEvents(t, st, 1)[0]
+	if e.Kind != core.SecurityGitDenied || strings.Contains(e.Detail, "every app") ||
+		!strings.Contains(e.Detail, "may not use web: the key is limited to other apps") {
+		t.Errorf("event = %+v; want a refusal that names no scope", e)
 	}
 }

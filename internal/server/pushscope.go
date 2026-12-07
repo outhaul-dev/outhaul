@@ -65,6 +65,36 @@ func (s *Server) pushScopeForm(r *http.Request) (scope core.PushScope, ok bool, 
 	return scope, true, nil
 }
 
+// scopePick is the "Limit to chosen apps" part of a push key or push token
+// form.
+type scopePick struct {
+	Apps []scopeChoice
+	Open bool // shown open, because it comes back with ticks
+}
+
+// scopeChoice is one app a form offers.
+type scopeChoice struct {
+	ID     int64
+	Name   string
+	Picked bool
+}
+
+// newScopePick offers the choices, ticking those whose ids are in picked.
+func newScopePick(choices []core.App, picked []string) scopePick {
+	ticked := make(map[int64]bool, len(picked))
+	for _, v := range picked {
+		if id, ok := parseID(v); ok {
+			ticked[id] = true
+		}
+	}
+	var p scopePick
+	for _, a := range choices {
+		p.Apps = append(p.Apps, scopeChoice{ID: a.ID, Name: a.Name, Picked: ticked[a.ID]})
+		p.Open = p.Open || ticked[a.ID]
+	}
+	return p
+}
+
 // pickedApps is the form's app values, as sent.
 func pickedApps(r *http.Request) []string {
 	_ = r.FormValue("app") // parses the form

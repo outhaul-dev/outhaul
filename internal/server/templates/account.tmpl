@@ -42,7 +42,7 @@
   <form method="post" action="/account/push-keys" class="grid-form env-add">
     <label class="field"><span>Label</span><input type="text" name="label" placeholder="james-laptop" required></label>
     <label class="field"><span>Public key</span><input type="text" name="public_key" placeholder="ssh-ed25519 AAAA… you@host" required></label>
-    {{template "scopepick" .PushApps}}
+    {{template "scopepick" .KeyApps}}
     <button type="submit" class="btn btn-primary">Add key</button>
   </form>
 </section>
@@ -82,7 +82,7 @@
   <form method="post" action="/account/push-tokens" class="grid-form env-add">
     <label class="field"><span>Label</span><input type="text" name="label" placeholder="ci" maxlength="64" required></label>
     <label class="field"><span>Expires in <em>(days, at most {{.TokenMaxDays}})</em></span><input type="number" name="days" min="1" max="{{.TokenMaxDays}}" value="{{.TokenDefaultDays}}" required></label>
-    {{template "scopepick" .PushApps}}
+    {{template "scopepick" .TokenApps}}
     <button type="submit" class="btn btn-primary">Create token</button>
   </form>
 </section>

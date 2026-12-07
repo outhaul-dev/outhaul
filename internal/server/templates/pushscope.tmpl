@@ -1,9 +1,9 @@
-{{define "scopepick"}}{{if .}}
-    <details class="field-wide scope-pick">
+{{define "scopepick"}}{{if .Apps}}
+    <details class="field-wide scope-pick"{{if .Open}} open{{end}}>
       <summary>Limit to chosen apps</summary>
       <p class="muted">Tick the apps it may push to and fetch from. With none ticked, it works on every app you can push to, including apps made later. To change the choice afterwards, make a new one.</p>
       <div class="scope-apps">
-        {{range .}}<label class="field-check"><input type="checkbox" name="app" value="{{.ID}}"> <span>{{.Name}}</span></label>
+        {{range .Apps}}<label class="field-check"><input type="checkbox" name="app" value="{{.ID}}"{{if .Picked}} checked{{end}}> <span>{{.Name}}</span></label>
         {{end}}
       </div>
     </details>

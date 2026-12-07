@@ -270,3 +270,77 @@ func TestSecurityLogNamesTheAppsOfALimitedCredential(t *testing.T) {
 		t.Errorf("%d events after a refused token, want %d", got, n)
 	}
 }
+
+// A form that is refused comes back with its apps still ticked. Otherwise a
+// second try, with the label or key corrected and the ticks forgotten, would
+// make a key or token for every app.
+func TestARefusedFormKeepsItsTicks(t *testing.T) {
+	e := newGitHTTPEnv(t)
+	f := seedPushApps(t, e)
+	ctx := context.Background()
+	ada := e.signInAs(t, "ada", core.RoleProjectMember, f.alpha.ID)
+	uid := userID(t, e, "ada")
+	now := time.Now()
+	if _, _, err := e.store.CreatePushToken(ctx, uid, "taken", now, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	const (
+		tokensPanel = `<h2 class="panel-title">Push tokens</h2>`
+		open        = `<details class="field-wide scope-pick" open>`
+	)
+	ticked := func(a core.App) string { return scopeBox(a) + " checked" }
+	// halves splits the page into the push key panel and the push token panel.
+	halves := func(page string) (keys, tokens string) {
+		i := strings.Index(page, tokensPanel)
+		if i < 0 {
+			t.Fatal("the page has no push tokens panel")
+		}
+		return page[:i], page[i:]
+	}
+
+	// A label already used: the token form keeps its tick, the key form has none.
+	resp := e.postAs(t, ada, "/account/push-tokens", url.Values{"label": {"taken"}, "days": {"7"}, "app": {itoa(f.api.ID)}})
+	page := body(t, resp)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", resp.StatusCode)
+	}
+	keys, tokens := halves(page)
+	if !strings.Contains(tokens, ticked(f.api)) || strings.Contains(tokens, ticked(f.web)) || !strings.Contains(tokens, open) {
+		t.Error("the refused token form should come back open, with api ticked and web not")
+	}
+	if strings.Contains(keys, " checked") || strings.Contains(keys, open) {
+		t.Error("the key form was ticked by a refused token form")
+	}
+
+	// A key that can't be added: the key form keeps its ticks.
+	resp = e.postAs(t, ada, "/account/push-keys", url.Values{"label": {"ci"}, "public_key": {"not a key"},
+		"app": {itoa(f.api.ID), itoa(f.web.ID)}})
+	page = body(t, resp)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", resp.StatusCode)
+	}
+	keys, tokens = halves(page)
+	if !strings.Contains(keys, ticked(f.api)) || !strings.Contains(keys, ticked(f.web)) || !strings.Contains(keys, open) {
+		t.Error("the refused key form should come back open, with api and web ticked")
+	}
+	if strings.Contains(tokens, " checked") || strings.Contains(tokens, open) {
+		t.Error("the token form was ticked by a refused key form")
+	}
+
+	// A choice the form didn't offer is not ticked; the ones it did offer are.
+	page = body(t, e.postAs(t, ada, "/account/push-tokens", url.Values{"label": {"ci"}, "days": {"7"},
+		"app": {itoa(f.api.ID), itoa(f.far.ID)}}))
+	if _, tokens = halves(page); !strings.Contains(tokens, ticked(f.api)) || strings.Contains(page, scopeBox(f.far)) {
+		t.Error("after a refused choice, api should stay ticked and far should not be offered")
+	}
+
+	// A form that was accepted comes back blank, for the next one.
+	resp = e.postAs(t, ada, "/account/push-tokens", url.Values{"label": {"ci"}, "days": {"7"}, "app": {itoa(f.api.ID)}})
+	page = body(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	if strings.Contains(page, " checked") || strings.Contains(page, open) {
+		t.Error("an accepted form came back with ticks")
+	}
+}
